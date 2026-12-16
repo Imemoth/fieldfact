@@ -41,7 +41,7 @@ Követelmény-hozzárendelés: A-01→R-22 · A-02→R-01, R-19, R-23 · A-03→
 | R-06 | ⬜ | egység + integráció: munkaidő, távollét, időtartam, puffer (A-04) | |
 | R-07 | ⬜ | integráció: ütemezetlen munkalap, további kiszállás az előzmény megőrzésével | |
 | R-08 | ⬜ | E2E: napi/heti naptár, technikus- és területszűrő | |
-| R-09 | ⬜ | integráció: `scheduleVisit`, `rescheduleVisit`, `cancelVisit`, `suggestSlots` | |
+| R-09 | ⬜ | integráció: `scheduleVisit` (foglalás és átütemezés), `cancelVisit`, `suggestSlots` | |
 | R-10 | ⬜ | egység + integráció: azonos szabályfüggvény kézi/automatikus/link úton (A-03, A-04) | |
 | R-11 | ⬜ | egység: determinisztikus választás, indoklás üres eredménynél | |
 | R-12 | ⬜ | integráció (A-07) + E2E: ügyféllink foglalás/módosítás/lemondás | |

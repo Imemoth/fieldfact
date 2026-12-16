@@ -59,11 +59,11 @@ Letiltott felhasználó: az Auth fiók `disabled`, a refresh tokenek visszavonva
 
 | Callable | Szerepkör | Feladat |
 |---|---|---|
-| `inviteStaff`, `updateStaff` | admin | Auth fiók létrehozása / szerepkör-claim / tiltás, meghívó levél jelszóbeállító linkkel |
+| `inviteStaff`, `updateStaff`, `resendInvite` | admin | Auth fiók létrehozása / szerepkör-claim / tiltás, meghívó levél jelszóbeállító linkkel |
 | `saveTechnicianProfile`, `addAbsence`, `removeAbsence` | admin, dispatcher | technikusi profil; távollét csak ütközés nélkül |
 | `createWorkOrder`, `updateWorkOrder`, `cancelWorkOrder` | dispatcher | integritás-ellenőrzés, sorszám, pillanatkép, napló |
-| `suggestSlots`, `evaluateTechnicians` | dispatcher | ajánlás + indoklás; technikusonkénti alkalmasság okkal |
-| `scheduleVisit`, `rescheduleVisit`, `cancelVisit` | dispatcher | tranzakciós foglalás/átütemezés/lemondás, értesítő levél |
+| `suggestSlots` | dispatcher | ajánlás + indoklás. A kézi kiosztás technikusonkénti alkalmassági indoklását a kliens a közös `shared/` `checkEligibility` függvénnyel számolja (ugyanaz a kód fut a szerveren is); a döntő ellenőrzés mentéskor a szerveren történik |
+| `scheduleVisit`, `cancelVisit` | dispatcher | tranzakciós foglalás; ha a munkalapnak már van aktív kiszállása, ugyanez a hívás atomi átütemezés (a régi foglalás csak sikeres új foglalással együtt szabadul fel); lemondás; értesítő levél |
 | `sendBookingLink`, `revokeBookingLinks` | dispatcher | token generálás, levél, visszavonás |
 | `startVisit`, `completeVisit` | technician (saját) | munkavégzés, lezárás, PDF + levél |
 | `getWorkOrderPdf` | dispatcher, érintett technikus | belső vagy ügyfélpéldány PDF (base64) |
