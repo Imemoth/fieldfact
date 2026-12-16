@@ -96,21 +96,29 @@ export const updateWorkOrder = callable<{ id: string; contactId?: string; descri
     if (!canPerform(wo.status, 'edit')) fail('INVALID_STATE');
     const snapshot = { ...wo.snapshot };
     const patch: Record<string, unknown> = {};
+    const changes: string[] = [];
+    let revoke: (() => void) | null = null;
     if (req.data.contactId && req.data.contactId !== wo.contactId) {
       const c = (await tx.get(col.contacts().doc(req.data.contactId))).data();
       if (!c || c.customerId !== wo.customerId) fail('VALIDATION', 'A kapcsolattartó nem az ügyfélhez tartozik.');
       Object.assign(snapshot, { contactName: c.name, contactEmail: c.email, contactPhone: c.phone ?? '' });
       patch.contactId = req.data.contactId;
+      // A korábbi címzett linkje nem maradhat érvényes (audit #1): új linket a munkaszervező küld.
+      revoke = await revokeLinks(tx, id);
+      patch.bookingLinkExpiresAt = null;
+      changes.push(`címzett: ${wo.snapshot.contactName} → ${c.name} (a korábbi foglalási link visszavonva)`);
     }
     if (req.data.description !== undefined) {
       const d = optString(req.data.description, 'leírás', 4000) ?? '';
+      if (d !== (wo.snapshot.description ?? '')) changes.push('leírás');
       snapshot.description = d;
       patch.description = d;
     }
     const visitRef = wo.activeVisitId ? col.visits().doc(wo.activeVisitId) : null;
+    revoke?.();
     tx.update(ref, { ...patch, snapshot, updatedAt: FieldValue.serverTimestamp() });
     if (visitRef) tx.update(visitRef, { snapshot });
-    addEvent(tx, { type: 'WORK_ORDER_UPDATED', message: `Munkalap módosítva: ${wo.number}`, actor: userActor(actor), workOrderId: id, siteId: wo.siteId, customerId: wo.customerId });
+    addEvent(tx, { type: 'WORK_ORDER_UPDATED', message: `Munkalap módosítva: ${wo.number}${changes.length ? ' – ' + changes.join('; ') : ''}`, actor: userActor(actor), workOrderId: id, siteId: wo.siteId, customerId: wo.customerId });
   });
   return { ok: true };
 });
@@ -152,6 +160,7 @@ export const sendBookingLink = callable<{ workOrderId: string }, { expiresAt: nu
     tx.set(col.bookingLinks().doc(hashToken(token)), {
       workOrderId: id,
       contactEmail: wo.snapshot.contactEmail,
+      contactName: wo.snapshot.contactName,
       createdAt: FieldValue.serverTimestamp(),
       expiresAt: msToTs(exp),
       revokedAt: null,

@@ -42,9 +42,7 @@ export abstract class CatalogRepository {
   abstract areas(): Observable<Area[]>;
   abstract services(): Observable<Service[]>;
   abstract saveSkill(skill: Omit<Skill, 'id'> & { id?: string }): Promise<string>;
-  abstract deleteSkill(id: string): Promise<void>;
   abstract saveArea(area: Omit<Area, 'id'> & { id?: string }): Promise<string>;
-  abstract deleteArea(id: string): Promise<void>;
   abstract saveService(service: Omit<Service, 'id'> & { id?: string }): Promise<string>;
 }
 

@@ -85,7 +85,7 @@ stateDiagram-v2
 | Technikus megkezdené más kiszállását | `PERMISSION_DENIED`. | A-02 |
 | Ismételt beküldés (pl. időtúllépés után) | Ugyanarra a munkalapra és kezdésre már létező aktív foglalás esetén a szerver sikert ad, nem hibát. | integrációs teszt |
 | Folyamatban lévő munka | `in_progress` állapotból csak befejezéssel lehet kilépni (*Kész* vagy *További kiszállás szükséges*). | egységteszt |
-| Hálózati / szerverhiba | Felületen hibaállapot, újrapróbálás gomb; a művelet szerveroldalon atomi. | E2E (hibaállapot megjelenítése) |
+| Hálózati / szerverhiba | Felületen hibaállapot, újrapróbálás gomb; a művelet szerveroldalon atomi. | Angular egységteszt (`errors.spec.ts`: elérhetetlen szerver → érthető üzenet); a felületi hibaállapot E2E-ben nem automatizált |
 
 ## 4. Jogosultsági mátrix
 

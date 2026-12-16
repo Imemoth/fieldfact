@@ -1,13 +1,14 @@
 import { ABSENCE_MAX_DAYS } from '../../shared/src/constants';
 import type { WeeklyHours } from '../../shared/src/model';
-import { absenceConflicts } from '../../shared/src/scheduling';
+import { absenceConflicts, checkAssignment } from '../../shared/src/scheduling';
 import { TIME_RE } from '../../shared/src/text';
 import { eachDate, formatDateTimeHu, formatRangeHu, localDateOf, timeToMinutes } from '../../shared/src/time';
 import { callable, optString, reqNumber, reqString, reqStringArray, requireUser } from './lib/callable';
 import { fail } from './lib/errors';
 import { addEvent, userActor } from './lib/events';
 import { capacityId, col, db, msToTs, tsToMs } from './lib/firebase';
-import { bookingsOf } from './lib/repo';
+import { bookingsOf, loadAreas, loadSkillNames, toSchedTechnician } from './lib/repo';
+import { jobOf } from './lib/booking';
 import { newToken } from './lib/tokens';
 
 function parseHours(v: unknown): WeeklyHours {
@@ -33,14 +34,35 @@ function parseHours(v: unknown): WeeklyHours {
 export const saveTechnicianProfile = callable<{ uid: string; areaIds: string[]; skillIds: string[]; workingHours: WeeklyHours }, { ok: true }>(async (req) => {
   const actor = await requireUser(req, 'admin', 'dispatcher');
   const uid = reqString(req.data?.uid, 'uid', 128);
-  const ref = col.technicians().doc(uid);
-  const snap = await ref.get();
-  if (!snap.exists) fail('NOT_FOUND');
   const areaIds = reqStringArray(req.data.areaIds, 'területek');
   const skillIds = reqStringArray(req.data.skillIds, 'kompetenciák');
   const workingHours = parseHours(req.data.workingHours);
-  await ref.update({ areaIds, skillIds, workingHours });
-  await addEvent(null, { type: 'TECHNICIAN_PROFILE_UPDATED', message: `Technikusi profil módosítva: ${snap.data()!.displayName}`, actor: userActor(actor), data: { uid } });
+  const now = Date.now();
+  await db.runTransaction(async (tx) => {
+    const ref = col.technicians().doc(uid);
+    const snap = await tx.get(ref);
+    if (!snap.exists) fail('NOT_FOUND');
+    // A jövőbeli, már lefoglalt kiszállásoknak az új profillal is meg kell felelniük (audit #8).
+    const visits = (await tx.get(col.visits().where('technicianId', '==', uid).where('start', '>', msToTs(now)))).docs
+      .filter((v) => v.data().status === 'scheduled');
+    const areas = await loadAreas(tx);
+    const skillNames = await loadSkillNames();
+    const dates = [...new Set(visits.map((v) => String(v.data().localDate)))];
+    const caps = new Map<string, ReturnType<typeof bookingsOf>>();
+    for (const d of dates) caps.set(d, bookingsOf(await tx.get(col.capacityDays().doc(capacityId(uid, d)))));
+    const tech = { ...toSchedTechnician(snap), areaIds, skillIds, workingHours };
+    const broken: string[] = [];
+    for (const v of visits) {
+      const d = v.data();
+      const chk = checkAssignment(tech, jobOf(d.snapshot), areas, tsToMs(d.start), caps.get(String(d.localDate)) ?? [], { now, excludeVisitId: v.id }, skillNames);
+      if (!chk.ok) broken.push(`${d.workOrderNumber} (${formatDateTimeHu(tsToMs(d.start))}): ${chk.message}`);
+    }
+    if (broken.length) {
+      fail('VALIDATION', `A módosítás után ${broken.length} meglévő kiszállás már nem felelne meg – előbb ütemezd át őket: ${broken.slice(0, 5).join('; ')}`);
+    }
+    tx.update(ref, { areaIds, skillIds, workingHours });
+    addEvent(tx, { type: 'TECHNICIAN_PROFILE_UPDATED', message: `Technikusi profil módosítva: ${snap.data()!.displayName}`, actor: userActor(actor), data: { uid } });
+  });
   return { ok: true };
 });
 

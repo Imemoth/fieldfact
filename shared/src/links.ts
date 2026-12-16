@@ -29,7 +29,9 @@ export function customerBookingWindow(now: number): { earliest: number; latest: 
   const today = localDateOf(now);
   const fromDate = addDays(today, CUSTOMER_MIN_DAYS_AHEAD);
   const toDate = addDays(today, CUSTOMER_MAX_DAYS_AHEAD);
-  return { earliest: startOfLocalDay(fromDate), latest: startOfLocalDay(addDays(toDate, 1)), fromDate, toDate };
+  // Legkorábban holnap, és legalább 24 órával később: így az ügyfél a saját foglalását még módosíthatja (audit #5).
+  const earliest = Math.max(startOfLocalDay(fromDate), now + CUSTOMER_CHANGE_CUTOFF_HOURS * 3600_000 + 60_000);
+  return { earliest, latest: startOfLocalDay(addDays(toDate, 1)), fromDate, toDate };
 }
 
 /** Ügyfél módosíthat-e még (kezdés előtt 24 órán túl). */

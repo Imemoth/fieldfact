@@ -6,15 +6,18 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
-    function roles() { return signedIn() && request.auth.token.roles is list ? request.auth.token.roles : []; }
+    // A szerepkör forrása a users/{uid} dokumentum (nem a token claim), így a szerepkör elvétele
+    // azonnal hat, nem csak az ID token frissülésekor (audit #2).
+    function userDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
     function activeUser() {
       return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true;
+        && userDoc().active == true;
     }
-    function hasRole(r) { return r in roles() && activeUser(); }
+    function roles() { return activeUser() && userDoc().roles is list ? userDoc().roles : []; }
+    function hasRole(r) { return r in roles(); }
     function isAdmin() { return hasRole('admin'); }
     function isDispatcher() { return hasRole('dispatcher'); }
-    function isInternal() { return roles().size() > 0 && activeUser(); }
+    function isInternal() { return roles().size() > 0; }
 
     function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
     function optStr(data, k, max) { return !(k in data) || data[k] == null || str(data[k], 0, max); }
@@ -23,7 +26,7 @@ service cloud.firestore {
     match /skills/{id} {
       allow read: if isInternal();
       allow create, update: if isAdmin() && request.resource.data.keys().hasOnly(['name']) && str(request.resource.data.name, 1, 80);
-      allow delete: if isAdmin();
+      allow delete: if false; // technikus/szolgáltatás hivatkozhat rá (audit #7)
     }
     match /areas/{id} {
       allow read: if isInternal();
@@ -31,7 +34,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'postalCodes'])
         && str(request.resource.data.name, 1, 80)
         && request.resource.data.postalCodes is list && request.resource.data.postalCodes.size() <= 500;
-      allow delete: if isAdmin();
+      allow delete: if false; // technikus hivatkozhat rá (audit #7)
     }
     match /services/{id} {
       allow read: if isInternal();
@@ -59,6 +62,9 @@ service cloud.firestore {
       allow create, update: if isDispatcher()
         && request.resource.data.keys().hasOnly(['customerId', 'customerName', 'name', 'postalCode', 'city', 'street', 'accessNotes', 'searchText'])
         && exists(/databases/$(database)/documents/customers/$(request.resource.data.customerId))
+        && (request.resource.data.customerName == get(/databases/$(database)/documents/customers/$(request.resource.data.customerId)).data.name
+            || (resource != null && request.resource.data.customerName == resource.data.customerName))
+        && (resource == null || resource.data.customerId == request.resource.data.customerId)
         && str(request.resource.data.name, 1, 160)
         && request.resource.data.postalCode is string && request.resource.data.postalCode.matches('^[1-9][0-9]{3}$')
         && str(request.resource.data.city, 1, 80) && str(request.resource.data.street, 1, 160)

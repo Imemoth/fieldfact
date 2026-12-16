@@ -45,7 +45,8 @@ describe('Ügyféllink szabályai', () => {
     const w = customerBookingWindow(now);
     expect(w.fromDate).toBe('2027-03-02');
     expect(w.toDate).toBe('2027-03-22');
-    expect(w.earliest).toBe(zonedMs('2027-03-02', '00:00'));
+    expect(w.earliest).toBeGreaterThanOrEqual(zonedMs('2027-03-02', '00:00'));
+    expect(customerCanChange(w.earliest, now)).toBe(true); // a legkorábbi foglalható időpont is módosítható marad
   });
   it('24 órán belül nem módosítható', () => {
     expect(customerCanChange(now + 25 * 3600_000, now)).toBe(true);

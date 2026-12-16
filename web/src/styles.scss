@@ -116,3 +116,28 @@ $min-contrast-ratio: 3;
 .ff-login-bg { min-height: 100vh; background: $ff-petrol; position: relative; overflow: hidden; }
 
 @media print { .ff-topbar, .no-print { display: none !important; } }
+
+// Kiválasztott nap / időpont egyértelmű jelölése (audit #10): telt petrol háttér + pipa,
+// mobilon a "ragadós" hover sem tüntetheti el.
+.ff-day-btn[aria-pressed='true'],
+.ff-slot[aria-pressed='true'] {
+  background-color: $ff-petrol !important;
+  border-color: $ff-petrol !important;
+  color: #fff !important;
+  font-weight: 700;
+  box-shadow: 0 0 0 3px rgba($ff-mint, .9);
+  transition: none;
+  &::before { content: '✓ '; }
+}
+.ff-day-btn[aria-pressed='false'],
+.ff-slot[aria-pressed='false'] {
+  @media (hover: none) {
+    &:hover { background-color: transparent; color: $ff-petrol; }
+  }
+}
+
+// Mobilon az értesítés felül jelenik meg, hogy ne takarja az űrlapot és a gombokat (audit #10)
+@media (max-width: 575.98px) {
+  .toast-container { top: 0; bottom: auto !important; left: 0; right: 0; }
+  .toast-container .toast { width: 100%; }
+}

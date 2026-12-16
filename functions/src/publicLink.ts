@@ -19,7 +19,9 @@ async function resolve(tokenRaw: unknown) {
   if (!woSnap.exists) fail('LINK_NOT_FOUND');
   const wo = woSnap.data()!;
   const now = Date.now();
-  const state = linkState({ expiresAt: tsToMs(link.expiresAt), revokedAt: link.revokedAt ? tsToMs(link.revokedAt) : null }, wo.status, now);
+  let state = linkState({ expiresAt: tsToMs(link.expiresAt), revokedAt: link.revokedAt ? tsToMs(link.revokedAt) : null }, wo.status, now);
+  // Védelem mélységben: ha a munkalap címzettje azóta megváltozott, a régi címzett linkje nem használható.
+  if (state === 'active' && link.contactEmail !== wo.snapshot.contactEmail) state = 'revoked';
   return { token, link, wo, workOrderId: woSnap.id, state, now };
 }
 
@@ -99,7 +101,7 @@ export const publicLinkBook = callable<{ token: string; start: number }, { start
   const res = await bookVisit({
     workOrderId: r.workOrderId,
     start,
-    actor: customerActor(r.wo.snapshot.contactName),
+    actor: customerActor(r.link.contactName ?? r.wo.snapshot.contactName),
     channel: 'customer',
     customerToken: r.token,
     slotOptions: { earliest: w.earliest, latest: w.latest },
@@ -111,6 +113,6 @@ export const publicLinkBook = callable<{ token: string; start: number }, { start
 export const publicLinkCancel = callable<{ token: string }, { ok: true }>(async (req) => {
   const r = await resolve(req.data?.token);
   requireActive(r.state);
-  await cancelActiveVisit({ workOrderId: r.workOrderId, actor: customerActor(r.wo.snapshot.contactName), channel: 'customer', now: r.now });
+  await cancelActiveVisit({ workOrderId: r.workOrderId, actor: customerActor(r.link.contactName ?? r.wo.snapshot.contactName), channel: 'customer', now: r.now });
   return { ok: true };
 });

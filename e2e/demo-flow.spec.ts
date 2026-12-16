@@ -77,6 +77,15 @@ test('2. A kapcsolattartó a levélben kapott linken mobilról időpontot foglal
   await page.getByRole('button', { name: 'Időpont megerősítése' }).click();
   await expect(page.getByTestId('booking-success')).toContainText('Köszönjük, az időpontot lefoglaltuk');
   await expect(page.getByTestId('current-booking')).toBeVisible();
+  const firstBooking = await page.getByTestId('current-booking').innerText();
+
+  // Az ügyfél ugyanazon a linken módosítja az időpontját (R-12); a régi kapacitás felszabadul
+  await page.getByRole('button', { name: 'Időpont módosítása' }).click();
+  await expect(page.getByRole('heading', { name: 'Új időpont választása' })).toBeVisible();
+  await page.getByRole('group', { name: 'Nap kiválasztása' }).getByRole('button').nth(2).click();
+  await page.getByRole('group', { name: 'Időpont kiválasztása' }).getByRole('button').first().click();
+  await page.getByRole('button', { name: 'Időpont megerősítése' }).click();
+  await expect(page.getByTestId('current-booking')).not.toHaveText(firstBooking);
   const booked = await page.getByTestId('current-booking').innerText();
   const m = booked.match(/(\d{4})\. (\d{2})\. (\d{2})\./)!;
   bookedIsoDate = `${m[1]}-${m[2]}-${m[3]}`;

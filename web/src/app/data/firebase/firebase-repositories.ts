@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { addDoc, collection, deleteDoc, doc, orderBy, query, setDoc, Timestamp, where } from 'firebase/firestore';
+import { addDoc, collection, doc, orderBy, query, setDoc, Timestamp, where } from 'firebase/firestore';
 import { map, type Observable } from 'rxjs';
 import { compareHu, normalizeSearch } from '@shared';
 import type { Area, Contact, Customer, DomainEvent, Service, Site, Skill, StaffUser, TechnicianProfile, Visit, WorkOrder, WorkOrderStatus } from '@shared';
@@ -34,14 +34,8 @@ export class FirebaseCatalogRepository extends CatalogRepository {
   saveSkill(s: Omit<Skill, 'id'> & { id?: string }) {
     return upsert('skills', s);
   }
-  async deleteSkill(id: string) {
-    await deleteDoc(doc(this.db, 'skills', id));
-  }
   saveArea(a: Omit<Area, 'id'> & { id?: string }) {
     return upsert('areas', a);
-  }
-  async deleteArea(id: string) {
-    await deleteDoc(doc(this.db, 'areas', id));
   }
   saveService(s: Omit<Service, 'id'> & { id?: string }) {
     return upsert('services', s);
