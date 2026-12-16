@@ -1,0 +1,23 @@
+{
+  "name": "fieldfact",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FieldFact – Intelligent Field Service Management (első kiadás, helyi emulátoros futtatás)",
+  "type": "module",
+  "scripts": {},
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "@playwright/test": "^1.66.0",
+    "@types/luxon": "^3.7.6",
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "firebase": "^12.19.0",
+    "firebase-admin": "^14.7.0",
+    "firebase-tools": "^15.40.0",
+    "luxon": "^3.7.2",
+    "pdf-parse": "^1.1.4",
+    "tsx": "^4.23.16",
+    "typescript": "~5.9.2",
+    "vitest": "^4.1.12"
+  }
+}
