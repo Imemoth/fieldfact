@@ -1,1 +1,118 @@
-/* You can add global styles to this file, and also import other style files */
+// FieldFact arculat (docs/UX.md 1. fejezet) – Bootstrap 5 SCSS testreszabással.
+$ff-petrol: #102B30;
+$ff-mint: #5EEAD4;
+$ff-mint-light: #99F6E4;
+$ff-offwhite: #F8FAFC;
+
+$primary: $ff-petrol;
+$secondary: #4b6468;
+$info: #0e7490;
+$success: #0f766e;
+$body-bg: $ff-offwhite;
+$body-color: $ff-petrol;
+$link-color: #0f5f66;
+$border-radius: .5rem;
+$border-radius-lg: .75rem;
+$font-family-sans-serif: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+$focus-ring-color: rgba($ff-mint, .9);
+$focus-ring-width: 3px;
+$input-btn-focus-color: rgba($ff-mint, .9);
+$input-btn-focus-width: 3px;
+$min-contrast-ratio: 3;
+
+@import 'bootstrap/scss/bootstrap'; // (Bootstrap 5.3 még @import-ot igényel)
+
+:root {
+  --ff-petrol: #{$ff-petrol};
+  --ff-mint: #{$ff-mint};
+  --ff-mint-light: #{$ff-mint-light};
+  --ff-offwhite: #{$ff-offwhite};
+}
+
+// Jól látható fókusz minden interaktív elemen (R-24)
+:focus-visible {
+  outline: 3px solid $ff-mint !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba($ff-petrol, .35) !important;
+}
+
+.btn-mint {
+  --bs-btn-bg: #{$ff-mint};
+  --bs-btn-color: #{$ff-petrol};
+  --bs-btn-border-color: #{$ff-mint};
+  --bs-btn-hover-bg: #{$ff-mint-light};
+  --bs-btn-hover-border-color: #{$ff-mint-light};
+  --bs-btn-hover-color: #{$ff-petrol};
+  --bs-btn-active-bg: #{$ff-mint-light};
+  --bs-btn-disabled-bg: #{rgba($ff-mint, .5)};
+  --bs-btn-disabled-border-color: transparent;
+  --bs-btn-disabled-color: #{$ff-petrol};
+  font-weight: 600;
+}
+
+// ---- Alkalmazás-keret ----
+.ff-topbar {
+  background: $ff-petrol;
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+  .navbar-brand { color: $ff-mint; font-weight: 700; letter-spacing: .02em; }
+  .nav-link { color: rgba(#fff, .85); border-radius: .4rem; padding: .4rem .7rem; }
+  .nav-link:hover { color: #fff; background: rgba(#fff, .08); }
+  .nav-link.active { color: $ff-petrol; background: $ff-mint; font-weight: 600; }
+  .navbar-toggler { border-color: rgba($ff-mint, .6); }
+  .navbar-toggler-icon { filter: invert(1); }
+}
+// finom útvonal-motívum
+.ff-route-motif {
+  position: absolute; inset: 0; pointer-events: none; opacity: .18;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='80' viewBox='0 0 600 80'%3E%3Cpath d='M0 60 C 120 10, 200 70, 320 30 S 520 10, 600 40' stroke='%235EEAD4' stroke-width='2' fill='none' stroke-dasharray='2 8' stroke-linecap='round'/%3E%3Ccircle cx='320' cy='30' r='4' fill='%2399F6E4'/%3E%3Ccircle cx='600' cy='40' r='4' fill='%235EEAD4'/%3E%3C/svg%3E");
+  background-repeat: repeat-x; background-position: right center;
+}
+.ff-main { padding-top: 1.25rem; padding-bottom: 3rem; }
+.ff-page-title { font-weight: 700; font-size: 1.5rem; margin: 0; }
+.ff-card { background: #fff; border: 1px solid #d9e6e8; border-radius: .75rem; padding: 1rem 1.25rem; }
+.ff-muted { color: #4b6468; }
+.ff-kv { display: grid; grid-template-columns: minmax(120px, 34%) 1fr; gap: .35rem 1rem; }
+.ff-kv dt { font-weight: 500; color: #4b6468; }
+.ff-kv dd { margin: 0; }
+
+.badge.ff-status-unscheduled { background: #fde68a; color: #713f12; }
+.badge.ff-status-scheduled { background: $ff-mint-light; color: $ff-petrol; }
+.badge.ff-status-in_progress { background: #bfdbfe; color: #1e3a8a; }
+.badge.ff-status-completed { background: #0f766e; color: #fff; }
+.badge.ff-status-cancelled { background: #e2e8f0; color: #334155; }
+
+// ---- Naptár ----
+.ff-cal { --hour: 52px; display: grid; overflow-x: auto; border: 1px solid #d9e6e8; border-radius: .75rem; background: #fff; }
+.ff-cal-head { position: sticky; top: 0; background: $ff-petrol; color: #fff; font-weight: 600; font-size: .85rem; padding: .4rem .5rem; border-right: 1px solid rgba(#fff, .1); z-index: 2; }
+.ff-cal-hours { position: relative; border-right: 1px solid #e2ecee; }
+.ff-cal-hour { height: var(--hour); font-size: .75rem; color: #4b6468; padding: 0 .35rem; border-top: 1px solid #eef4f5; }
+.ff-cal-col { position: relative; border-right: 1px solid #e2ecee; min-width: 160px; background-image: repeating-linear-gradient(to bottom, #eef4f5 0, #eef4f5 1px, transparent 1px, transparent var(--hour)); }
+.ff-cal-off { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(45deg, #f1f5f9, #f1f5f9 6px, #e9eff2 6px, #e9eff2 12px); }
+.ff-cal-event { position: absolute; left: 4px; right: 4px; border-radius: .45rem; background: $ff-mint-light; border-left: 4px solid $ff-petrol; padding: .2rem .4rem; font-size: .78rem; line-height: 1.2; overflow: hidden; color: $ff-petrol; text-decoration: none; }
+.ff-cal-event:hover { background: $ff-mint; }
+.ff-cal-event.in_progress { background: #bfdbfe; }
+.ff-cal-event.completed { background: #e2e8f0; border-left-color: #0f766e; }
+.ff-cal-buffer { position: absolute; left: 10px; right: 10px; background: rgba($ff-mint, .18); border-radius: .3rem; }
+.ff-week { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; border: 1px solid #d9e6e8; border-radius: .75rem; overflow: hidden; }
+.ff-week th { background: $ff-petrol; color: #fff; font-size: .85rem; padding: .45rem; font-weight: 600; }
+.ff-week td { vertical-align: top; border-top: 1px solid #e2ecee; border-left: 1px solid #e2ecee; padding: .35rem; min-width: 120px; height: 70px; }
+.ff-week .ff-week-chip { display: block; background: $ff-mint-light; border-left: 3px solid $ff-petrol; border-radius: .35rem; padding: .15rem .35rem; margin-bottom: .25rem; font-size: .78rem; color: $ff-petrol; text-decoration: none; }
+.ff-week .ff-week-chip.completed { background: #e2e8f0; }
+.ff-week .ff-week-chip.in_progress { background: #bfdbfe; }
+
+// ---- Mobil (technikus) ----
+.ff-next-card { background: $ff-petrol; color: #fff; border-radius: 1rem; padding: 1.1rem; position: relative; overflow: hidden; }
+.ff-next-card a { color: $ff-mint; }
+.ff-touch { min-height: 48px; font-size: 1.05rem; }
+.ff-sticky-actions { position: sticky; bottom: 0; background: linear-gradient(to top, $ff-offwhite 75%, transparent); padding: .75rem 0; }
+
+// ---- Ügyfél foglalás ----
+.ff-slot { min-width: 5.5rem; }
+.ff-day-btn { min-width: 5.5rem; line-height: 1.15; }
+
+// ---- Belépés ----
+.ff-login-bg { min-height: 100vh; background: $ff-petrol; position: relative; overflow: hidden; }
+
+@media print { .ff-topbar, .no-print { display: none !important; } }
