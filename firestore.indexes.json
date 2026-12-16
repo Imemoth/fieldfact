@@ -1,0 +1,16 @@
+{
+  "indexes": [
+    { "collectionGroup": "visits", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "technicianId", "order": "ASCENDING" }, { "fieldPath": "start", "order": "ASCENDING" } ] },
+    { "collectionGroup": "visits", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "start", "order": "ASCENDING" } ] },
+    { "collectionGroup": "visits", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "workOrderId", "order": "ASCENDING" }, { "fieldPath": "start", "order": "ASCENDING" } ] },
+    { "collectionGroup": "visits", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "siteId", "order": "ASCENDING" }, { "fieldPath": "start", "order": "DESCENDING" } ] },
+    { "collectionGroup": "workOrders", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "workOrders", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "siteId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "workOrders", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "customerId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "events", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "workOrderId", "order": "ASCENDING" }, { "fieldPath": "at", "order": "ASCENDING" } ] },
+    { "collectionGroup": "events", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "siteId", "order": "ASCENDING" }, { "fieldPath": "at", "order": "DESCENDING" } ] },
+    { "collectionGroup": "sites", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "customerId", "order": "ASCENDING" }, { "fieldPath": "name", "order": "ASCENDING" } ] },
+    { "collectionGroup": "contacts", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "customerId", "order": "ASCENDING" }, { "fieldPath": "name", "order": "ASCENDING" } ] }
+  ],
+  "fieldOverrides": []
+}

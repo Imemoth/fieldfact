@@ -1,0 +1,199 @@
+import type { Transaction } from 'firebase-admin/firestore';
+import { linkExpiry } from '../../shared/src/links';
+import { canPerform } from '../../shared/src/status';
+import { formatDateTimeHu } from '../../shared/src/time';
+import { callable, optString, reqString, requireUser } from './lib/callable';
+import { fail } from './lib/errors';
+import { addEvent, userActor } from './lib/events';
+import { FieldValue, col, db, msToTs } from './lib/firebase';
+import { queueMail } from './lib/mail';
+import { manageUrl } from './lib/booking';
+import { hashToken, newToken } from './lib/tokens';
+
+export const createWorkOrder = callable<{ siteId: string; serviceId: string; contactId: string; description?: string }, { id: string; number: string }>(async (req) => {
+  const actor = await requireUser(req, 'dispatcher');
+  const siteId = reqString(req.data?.siteId, 'objektum', 128);
+  const serviceId = reqString(req.data?.serviceId, 'szolgáltatás', 128);
+  const contactId = reqString(req.data?.contactId, 'kapcsolattartó', 128);
+  const description = optString(req.data?.description, 'leírás', 4000) ?? '';
+  const ref = col.workOrders().doc();
+  const number = await db.runTransaction(async (tx) => {
+    const [site, service, contact, counter] = await tx.getAll(
+      col.sites().doc(siteId),
+      col.services().doc(serviceId),
+      col.contacts().doc(contactId),
+      col.counters().doc('workOrders'),
+    );
+    if (!site.exists || !service.exists || !contact.exists) fail('NOT_FOUND', 'Az objektum, a szolgáltatás vagy a kapcsolattartó nem található.');
+    const s = site.data()!;
+    const sv = service.data()!;
+    const c = contact.data()!;
+    if (c.customerId !== s.customerId) fail('VALIDATION', 'A kapcsolattartó nem az objektum ügyfeléhez tartozik.');
+    if (sv.active !== true) fail('VALIDATION', 'A szolgáltatás nem aktív.');
+    const customer = await tx.get(col.customers().doc(s.customerId));
+    if (!customer.exists) fail('NOT_FOUND', 'Az ügyfél nem található.');
+    const year = new Date().getFullYear();
+    const cur = counter.data();
+    const next = cur && cur.year === year ? Number(cur.next) : 1;
+    const num = `FF-${year}-${String(next).padStart(4, '0')}`;
+    tx.set(counter.ref, { year, next: next + 1 });
+    tx.set(ref, {
+      number: num,
+      status: 'unscheduled',
+      customerId: s.customerId,
+      siteId,
+      serviceId,
+      contactId,
+      description,
+      snapshot: {
+        customerName: customer.data()!.name,
+        siteName: s.name,
+        siteAddress: `${s.postalCode} ${s.city}, ${s.street}`,
+        postalCode: s.postalCode,
+        accessNotes: s.accessNotes ?? '',
+        serviceName: sv.name,
+        durationMinutes: sv.durationMinutes,
+        travelBufferMinutes: sv.travelBufferMinutes,
+        requiredSkillIds: sv.requiredSkillIds ?? [],
+        contactName: c.name,
+        contactEmail: c.email,
+        contactPhone: c.phone ?? '',
+        description,
+      },
+      activeVisitId: null,
+      activeVisitStart: null,
+      activeTechnicianId: null,
+      activeTechnicianName: null,
+      accessTechnicianIds: [],
+      startedTechnicianIds: [],
+      visitCount: 0,
+      bookingLinkExpiresAt: null,
+      createdAt: FieldValue.serverTimestamp(),
+      createdBy: actor.uid,
+      createdByName: actor.name,
+      completedAt: null,
+    });
+    addEvent(tx, {
+      type: 'WORK_ORDER_CREATED',
+      message: `Munkalap létrehozva: ${num} – ${sv.name}, ${s.name}; címzett: ${c.name}`,
+      actor: userActor(actor),
+      workOrderId: ref.id,
+      siteId,
+      customerId: s.customerId,
+    });
+    return num;
+  });
+  return { id: ref.id, number };
+});
+
+export const updateWorkOrder = callable<{ id: string; contactId?: string; description?: string }, { ok: true }>(async (req) => {
+  const actor = await requireUser(req, 'dispatcher');
+  const id = reqString(req.data?.id, 'munkalap', 128);
+  await db.runTransaction(async (tx) => {
+    const ref = col.workOrders().doc(id);
+    const wo = (await tx.get(ref)).data();
+    if (!wo) fail('NOT_FOUND');
+    if (!canPerform(wo.status, 'edit')) fail('INVALID_STATE');
+    const snapshot = { ...wo.snapshot };
+    const patch: Record<string, unknown> = {};
+    if (req.data.contactId && req.data.contactId !== wo.contactId) {
+      const c = (await tx.get(col.contacts().doc(req.data.contactId))).data();
+      if (!c || c.customerId !== wo.customerId) fail('VALIDATION', 'A kapcsolattartó nem az ügyfélhez tartozik.');
+      Object.assign(snapshot, { contactName: c.name, contactEmail: c.email, contactPhone: c.phone ?? '' });
+      patch.contactId = req.data.contactId;
+    }
+    if (req.data.description !== undefined) {
+      const d = optString(req.data.description, 'leírás', 4000) ?? '';
+      snapshot.description = d;
+      patch.description = d;
+    }
+    const visitRef = wo.activeVisitId ? col.visits().doc(wo.activeVisitId) : null;
+    tx.update(ref, { ...patch, snapshot, updatedAt: FieldValue.serverTimestamp() });
+    if (visitRef) tx.update(visitRef, { snapshot });
+    addEvent(tx, { type: 'WORK_ORDER_UPDATED', message: `Munkalap módosítva: ${wo.number}`, actor: userActor(actor), workOrderId: id, siteId: wo.siteId, customerId: wo.customerId });
+  });
+  return { ok: true };
+});
+
+async function revokeLinks(tx: Transaction, workOrderId: string) {
+  const links = await tx.get(col.bookingLinks().where('workOrderId', '==', workOrderId).where('revokedAt', '==', null));
+  return () => links.docs.forEach((d) => tx.update(d.ref, { revokedAt: FieldValue.serverTimestamp() }));
+}
+
+export const cancelWorkOrder = callable<{ id: string }, { ok: true }>(async (req) => {
+  const actor = await requireUser(req, 'dispatcher');
+  const id = reqString(req.data?.id, 'munkalap', 128);
+  await db.runTransaction(async (tx) => {
+    const ref = col.workOrders().doc(id);
+    const wo = (await tx.get(ref)).data();
+    if (!wo) fail('NOT_FOUND');
+    if (!canPerform(wo.status, 'cancelWorkOrder')) fail('INVALID_STATE', 'Csak ütemezésre váró munkalap vonható vissza (előbb mondd le a kiszállást).');
+    const doRevoke = await revokeLinks(tx, id);
+    doRevoke();
+    tx.update(ref, { status: 'cancelled', bookingLinkExpiresAt: null, updatedAt: FieldValue.serverTimestamp() });
+    addEvent(tx, { type: 'WORK_ORDER_CANCELLED', message: `Munkalap visszavonva: ${wo.number}`, actor: userActor(actor), workOrderId: id, siteId: wo.siteId, customerId: wo.customerId });
+  });
+  return { ok: true };
+});
+
+export const sendBookingLink = callable<{ workOrderId: string }, { expiresAt: number }>(async (req) => {
+  const actor = await requireUser(req, 'dispatcher');
+  const id = reqString(req.data?.workOrderId, 'munkalap', 128);
+  const token = newToken();
+  const expiresAt = await db.runTransaction(async (tx) => {
+    const ref = col.workOrders().doc(id);
+    const wo = (await tx.get(ref)).data();
+    if (!wo) fail('NOT_FOUND');
+    if (!canPerform(wo.status, 'sendLink')) fail('INVALID_STATE');
+    const activeStart = wo.activeVisitStart ? wo.activeVisitStart.toMillis() : 0;
+    const exp = Math.max(linkExpiry(Date.now()), activeStart);
+    const doRevoke = await revokeLinks(tx, id);
+    doRevoke();
+    tx.set(col.bookingLinks().doc(hashToken(token)), {
+      workOrderId: id,
+      contactEmail: wo.snapshot.contactEmail,
+      createdAt: FieldValue.serverTimestamp(),
+      expiresAt: msToTs(exp),
+      revokedAt: null,
+      createdBy: { type: 'user', uid: actor.uid, name: actor.name },
+    });
+    tx.update(ref, { bookingLinkExpiresAt: msToTs(exp), updatedAt: FieldValue.serverTimestamp() });
+    queueMail(tx, {
+      kind: 'booking_link',
+      to: wo.snapshot.contactEmail,
+      workOrderId: id,
+      subject: `Időpontfoglalás – ${wo.snapshot.serviceName} (${wo.number})`,
+      paragraphs: [
+        `Kedves ${wo.snapshot.contactName}!`,
+        wo.status === 'scheduled'
+          ? `A(z) ${wo.number} számú munka időpontját az alábbi linken tekintheti meg, módosíthatja vagy mondhatja le.`
+          : `A(z) ${wo.snapshot.siteName} objektumban esedékes munkához kérjük, válasszon időpontot az alábbi linken. Csak olyan időpontokat mutatunk, amelyekre szakképzett kollégánk biztosan rendelkezésre áll.`,
+        `A link ${formatDateTimeHu(exp)}-ig érvényes.`,
+      ],
+      facts: [
+        ['Munkalap', wo.number],
+        ['Szolgáltatás', `${wo.snapshot.serviceName} (kb. ${wo.snapshot.durationMinutes} perc)`],
+        ['Helyszín', `${wo.snapshot.siteName}, ${wo.snapshot.siteAddress}`],
+      ],
+      action: { label: wo.status === 'scheduled' ? 'Időpont kezelése' : 'Időpont választása', url: manageUrl(token) },
+    });
+    addEvent(tx, { type: 'BOOKING_LINK_SENT', message: `Foglalási link elküldve: ${wo.snapshot.contactName} <${wo.snapshot.contactEmail}>, érvényes: ${formatDateTimeHu(exp)}-ig`, actor: userActor(actor), workOrderId: id, siteId: wo.siteId, customerId: wo.customerId });
+    return exp;
+  });
+  return { expiresAt };
+});
+
+export const revokeBookingLinks = callable<{ workOrderId: string }, { ok: true }>(async (req) => {
+  const actor = await requireUser(req, 'dispatcher');
+  const id = reqString(req.data?.workOrderId, 'munkalap', 128);
+  await db.runTransaction(async (tx) => {
+    const ref = col.workOrders().doc(id);
+    const wo = (await tx.get(ref)).data();
+    if (!wo) fail('NOT_FOUND');
+    const doRevoke = await revokeLinks(tx, id);
+    doRevoke();
+    tx.update(ref, { bookingLinkExpiresAt: null });
+    addEvent(tx, { type: 'BOOKING_LINKS_REVOKED', message: 'Foglalási link visszavonva', actor: userActor(actor), workOrderId: id, siteId: wo.siteId, customerId: wo.customerId });
+  });
+  return { ok: true };
+});
