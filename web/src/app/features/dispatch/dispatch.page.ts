@@ -420,13 +420,13 @@ export class DispatchPage {
     if (job) this.openAssign(job, null, hit);
   }
 
-  private dragMeta: { startX: number; startY: number; grab: number; active: boolean; payload: DragPayload; origin: HTMLElement | null } | null = null;
+  private dragMeta: { startX: number; startY: number; grab: number; active: boolean; armed: boolean; payload: DragPayload; origin: HTMLElement | null } | null = null;
   private readonly onMove = (e: PointerEvent) => this.dragMove(e);
   private readonly onUp = (e: PointerEvent) => this.dragUp(e);
 
   startDrag(payload: DragPayload, ev: PointerEvent, grabOffsetMs: number) {
     if (this.state.mode() !== 'day' || ev.button !== 0) return;
-    this.dragMeta = { startX: ev.clientX, startY: ev.clientY, grab: grabOffsetMs, active: false, payload, origin: ev.currentTarget as HTMLElement | null };
+    this.dragMeta = { startX: ev.clientX, startY: ev.clientY, grab: grabOffsetMs, active: false, armed: false, payload, origin: ev.currentTarget as HTMLElement | null };
     document.addEventListener('pointermove', this.onMove);
     document.addEventListener('pointerup', this.onUp);
     document.addEventListener('pointercancel', this.onUp);
@@ -444,7 +444,7 @@ export class DispatchPage {
     e.preventDefault();
     const tl = this.timeline();
     if (!tl) return;
-    tl.autoScroll(e.clientX, e.clientY);
+    if (tl.autoScroll(e.clientX, e.clientY, m.armed)) m.armed = true;
     const hit = tl.hitTest(e.clientX, e.clientY, m.grab);
     this.ghost.set(hit ? this.ghostFor(m.payload, hit) : null);
   }

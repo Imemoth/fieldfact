@@ -198,7 +198,7 @@ export class DayTimelineComponent {
             icon: STATUS_ICON[v.status] ?? 'bi-circle',
             movable: v.status === 'scheduled' && +v.start > now,
             // A V1 E2E ezt a formát keresi: „szám, objektum, kezdés–vég, technikus”.
-            aria: `${v.workOrderNumber}, ${v.snapshot.siteName}, ${time}, ${v.technicianName}, ${statusLabel}, ${v.snapshot.serviceName}${dim ? ', más terület' : ''}`,
+            aria: `${v.workOrderNumber}, ${v.snapshot.siteName}, ${time}, ${v.technicianName}, ${statusLabel}, ${v.snapshot.serviceName}${dim ? ', szűrésen kívüli helyszín' : ''}`,
           };
         }),
       };
@@ -225,14 +225,20 @@ export class DayTimelineComponent {
     return { techId: el.dataset['techId']!, start: s.snap(offsetPx - grabPx + s.pxPerMin * 15) };
   }
 
-  /** Húzás közben a görgető széléhez közel automatikusan görget. */
-  autoScroll(clientX: number, clientY: number): void {
+  /**
+   * Húzás közben a görgető széléhez közel automatikusan görget. Csak „élesített” állapotban: a mutatónak
+   * előbb a rács belsejébe kell érnie, így a várólistáról érkezve az átlépett szél nem görget el.
+   * Visszaadja, hogy a mutató a belső (nem szél) zónában van-e.
+   */
+  autoScroll(clientX: number, clientY: number, armed: boolean): boolean {
     const el = this.scroller().nativeElement;
     const r = el.getBoundingClientRect();
-    const edge = 48;
+    const edge = 40;
+    const inside = clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
     const dx = clientX < r.left + edge ? -20 : clientX > r.right - edge ? 20 : 0;
     const dy = clientY < r.top + edge ? -20 : clientY > r.bottom - edge ? 20 : 0;
-    if (dx || dy) el.scrollBy(dx, dy);
+    if (armed && inside && (dx || dy)) el.scrollBy(dx, dy);
+    return inside && !dx && !dy;
   }
 
   scrollTo(left: number, top: number): void {

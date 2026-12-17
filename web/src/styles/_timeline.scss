@@ -191,7 +191,8 @@ body.ff-dragging, body.ff-dragging * { cursor: grabbing !important; user-select:
 
 @media (max-width: 1199.98px) {
   .ff-dispatch, .ff-dispatch.queue-collapsed { grid-template-columns: minmax(0, 1fr); }
-  .ff-side-panels { position: static; max-height: none; order: -1; }
+  .ff-side-panels { position: static; max-height: none; }
+  .ff-dispatch-head { order: 0; } .ff-dispatch > .ff-toolbar { order: 1; } .ff-side-panels { order: 2; } .ff-board { order: 3; }
   .ff-queue.collapsed .ff-queue-head { flex-direction: row; }
   .ff-queue.collapsed .ff-queue-title { writing-mode: horizontal-tb; transform: none; flex: 1; }
   .ff-dispatch { padding: .75rem; }
@@ -199,3 +200,13 @@ body.ff-dragging, body.ff-dragging * { cursor: grabbing !important; user-select:
 .ff-week .ff-week-chip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
 .ff-week td { min-width: 140px; }
 .ff-week .ff-week-name { vertical-align: top; padding-top: .6rem; }
+
+@media (max-width: 767.98px) {
+  .ff-tl { --ff-name: 128px; --ff-head: 64px; }
+  .ff-tl-name ff-monogram { display: none; }
+  .ff-tl-name { padding: .3rem .5rem; }
+  .ff-tl-name-text { font-size: .82rem; }
+  .ff-toolbar-end { margin-left: 0; }
+  .ff-tool-field { flex: 1 1 140px; }
+  .ff-tool-field .form-control, .ff-tool-field .form-select { width: 100%; }
+}

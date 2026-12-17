@@ -261,10 +261,19 @@ export class AssignDialogComponent {
     }
   }
 
+  /**
+   * A munkalap élő olvasása: sikernek csak akkor számít, ha a szerver állapota (aktív kiszállás kezdése
+   * és technikus) az elvárt. A helyi gyorsítótár első, régi értéke nem dönt: legfeljebb 6 mp-ig várunk.
+   */
   private async verify(workOrderId: string, technicianId: string, start: number): Promise<boolean> {
     try {
-      const wo = await firstValueFrom(this.woRepo.workOrder(workOrderId).pipe(filter((w) => !!w), timeout(8000)));
-      return !!wo && wo.activeTechnicianId === technicianId && !!wo.activeVisitStart && +wo.activeVisitStart === start;
+      await firstValueFrom(
+        this.woRepo.workOrder(workOrderId).pipe(
+          filter((wo) => !!wo && wo.activeTechnicianId === technicianId && !!wo.activeVisitStart && +wo.activeVisitStart === start),
+          timeout(6000),
+        ),
+      );
+      return true;
     } catch {
       return false;
     }

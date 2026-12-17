@@ -20,7 +20,7 @@ test('1. Munkaszervező időpont nélkül rögzíti a pécsi munkát és foglal�
   await expect(page.getByRole('heading', { name: 'Munkaszervezés' })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/01-munkaszervezo-pult.png`, fullPage: true });
 
-  await page.getByRole('link', { name: '+ Új munkalap' }).click();
+  await page.getByRole('link', { name: 'Új munkalap' }).click();
   await page.getByLabel('Ügyfél *').selectOption({ label: 'Példa Üzletlánc Kft.' });
   await page.getByLabel('Objektum (helyszín) *').selectOption({ label: 'Példa Üzletlánc – Pécs, Belváros (7621 Pécs)' });
   await page.getByLabel('Címzett kapcsolattartó *').selectOption({ index: 1 });

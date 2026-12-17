@@ -83,7 +83,7 @@ export class WeekViewComponent {
   protected weekday = (d: LocalDate) => formatWeekdayHu(d);
   protected dateLabel = (d: LocalDate) => formatLocalDateHu(d);
   protected label = (v: Visit) =>
-    `${v.workOrderNumber}, ${v.snapshot.siteName}, ${formatTimeHu(v.start)}–${formatTimeHu(v.end)}, ${v.technicianName}, ${VISIT_STATUS_LABELS[v.status]}${this.isDim(v) ? ', más terület' : ''}`;
+    `${v.workOrderNumber}, ${v.snapshot.siteName}, ${formatTimeHu(v.start)}–${formatTimeHu(v.end)}, ${v.technicianName}, ${VISIT_STATUS_LABELS[v.status]}${this.isDim(v) ? ', szűrésen kívüli helyszín' : ''}`;
   protected isDim = (v: Visit) => {
     const a = this.areaPostalCodes();
     return !!a && !a.includes(v.postalCode);
