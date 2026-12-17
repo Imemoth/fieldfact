@@ -63,7 +63,7 @@ export async function seedDemo(opts: { quiet?: boolean } = {}) {
   ];
   for (const s of staff) await createStaff({ ...s, password: PASSWORD });
   const profiles: Record<string, { areaIds: string[]; skillIds: string[] }> = {
-    'u-kovacs': { areaIds: ['budapest'], skillIds: ['fire', 'hvac'] },
+    'u-kovacs': { areaIds: ['budapest'], skillIds: ['fire', 'hvac', 'alarm'] },
     'u-toth': { areaIds: ['pecs'], skillIds: ['fire', 'hvac', 'alarm'] },
     'u-nagy': { areaIds: ['pecs'], skillIds: ['cctv', 'access', 'alarm'] },
     'u-szabo': { areaIds: ['budapest', 'gyor'], skillIds: ['fire', 'cctv', 'access'] },
@@ -167,7 +167,8 @@ type ServiceRow = { name: string; durationMinutes: number; travelBufferMinutes: 
 /**
  * V1.1 (PLAN S15): mai és holnapi kiszállások befejezett, folyamatban lévő és ütemezett állapotban,
  * egy rövid (15 perces) munka, egy hosszú nevű objektum, és a gyors elfogadási próba pécsi 60 perces
- * „Riasztóhiba” munkája a várólistán. Tóth Tamás naptára érintetlen marad (V1 tesztek).
+ * „Riasztóhiba” munkája a várólistán. Tóth Tamás és Nagy Noémi naptára érintetlen marad (V1 tesztek:
+ * Nagy Noémi letiltható, mert nincs jövőbeli kiszállása).
  * Visszaadja a következő szabad munkalap-sorszámot.
  */
 async function seedV11Day(ctx: {
@@ -192,14 +193,14 @@ async function seedV11Day(ctx: {
   const ev = (workOrderId: string, st: SiteRow, type: string, message: string, at: number, name = 'Szervező Szilvia', uid = 'u-dispatcher') =>
     db.collection('events').add({ workOrderId, siteId: st.id, customerId: st.customerId, type, message, at: ts(at), actor: { type: 'user', uid, name } });
 
-  const techName: Record<string, string> = { 'u-nagy': 'Nagy Noémi', 'u-szabo': 'Szabó Sándor' };
+  const techName: Record<string, string> = { 'u-kovacs': 'Kovács Kristóf', 'u-szabo': 'Szabó Sándor' };
   const plan: { key: string; siteId: string; serviceId: string; tech: string; date: string; time: string; state: 'completed' | 'in_progress' | 'scheduled'; desc: string }[] = [
-    { key: 'v11-nagy-1', siteId: 's-pecs-2', serviceId: 'alarm-fault', tech: 'u-nagy', date: today, time: '08:30', state: 'completed', desc: 'Éjszakai téves riasztás, érzékelő ellenőrzése.' },
-    { key: 'v11-nagy-2', siteId: 's-pecs', serviceId: 'alarm-fault', tech: 'u-nagy', date: today, time: '10:30', state: 'in_progress', desc: 'A riasztóközpont akkumulátorhibát jelez.' },
-    { key: 'v11-nagy-3', siteId: 's-pecs-2', serviceId: 'alarm-fault', tech: 'u-nagy', date: today, time: '13:00', state: 'scheduled', desc: 'Kezelőegység cseréje.' },
+    { key: 'v11-kovacs-1', siteId: 's-budapest', serviceId: 'fire-maintenance', tech: 'u-kovacs', date: today, time: '08:30', state: 'completed', desc: 'Negyedéves tűzjelző szemle.' },
+    { key: 'v11-kovacs-2', siteId: 's-minta', serviceId: 'alarm-fault', tech: 'u-kovacs', date: today, time: '10:30', state: 'in_progress', desc: 'A riasztóközpont akkumulátorhibát jelez.' },
+    { key: 'v11-kovacs-3', siteId: 's-budapest', serviceId: 'alarm-fault', tech: 'u-kovacs', date: today, time: '13:00', state: 'scheduled', desc: 'Kezelőegység cseréje.' },
     { key: 'v11-szabo-1', siteId: 's-budapest', serviceId: 'fire-maintenance', tech: 'u-szabo', date: today, time: '09:00', state: 'completed', desc: 'Negyedéves tűzjelző szemle.' },
     { key: 'v11-szabo-2', siteId: 's-gyor', serviceId: 'fire-maintenance', tech: 'u-szabo', date: today, time: '14:00', state: 'scheduled', desc: 'Éves tűzjelző karbantartás.' },
-    { key: 'v11-nagy-4', siteId: 's-pecs', serviceId: 'alarm-check', tech: 'u-nagy', date: addDays(today, 1), time: '09:00', state: 'scheduled', desc: 'Rövid ellenőrzés a javítás után (15 perc).' },
+    { key: 'v11-kovacs-4', siteId: 's-budapest', serviceId: 'alarm-check', tech: 'u-kovacs', date: addDays(today, 1), time: '09:00', state: 'scheduled', desc: 'Rövid ellenőrzés a javítás után (15 perc).' },
   ];
   for (const p of plan) {
     const number = `FF-${year}-${String(no++).padStart(4, '0')}`;

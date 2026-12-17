@@ -31,19 +31,19 @@ test('Alapértelmezés világos OS mellett is sötét + vízszintes; 10:30 + 60 
   await expect(page).toHaveURL(/szervezes/);
   await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'dark');
   await expect(page.locator('ff-day-timeline')).toHaveClass(/ff-tl-h/);
-  // seed: Nagy Noémi ma 10:30–11:30 (folyamatban)
-  let b = await cardBox(page, 'v-v11-nagy-2');
+  // seed: Kovács Kristóf ma 10:30–11:30 (folyamatban)
+  let b = await cardBox(page, 'v-v11-kovacs-2');
   expect(Math.round(b.width)).toBe(2 * UNIT_H);
-  await expect(page.locator('[data-visit-id="v-v11-nagy-2"]')).toHaveAttribute('aria-label', /10:30–11:30, Nagy Noémi, Folyamatban/);
+  await expect(page.locator('[data-visit-id="v-v11-kovacs-2"]')).toHaveAttribute('aria-label', /10:30–11:30, Kovács Kristóf, Folyamatban/);
   await page.getByRole('button', { name: 'Függőleges' }).click();
   await expect(page.locator('ff-day-timeline')).toHaveClass(/ff-tl-v/);
-  b = await cardBox(page, 'v-v11-nagy-2');
+  b = await cardBox(page, 'v-v11-kovacs-2');
   expect(Math.round(b.height)).toBe(2 * UNIT_V);
   // sűrűség: a keresztirányú méret változik, az időtartam nem
   await page.getByRole('button', { name: 'Sűrűség: Részletes' }).click();
-  expect(Math.round((await cardBox(page, 'v-v11-nagy-2')).height)).toBe(2 * UNIT_V);
+  expect(Math.round((await cardBox(page, 'v-v11-kovacs-2')).height)).toBe(2 * UNIT_V);
   await page.getByRole('button', { name: 'Sűrűség: Kompakt' }).click();
-  expect(Math.round((await cardBox(page, 'v-v11-nagy-2')).height)).toBe(2 * UNIT_V);
+  expect(Math.round((await cardBox(page, 'v-v11-kovacs-2')).height)).toBe(2 * UNIT_V);
   await page.getByRole('button', { name: 'Sűrűség: Normál' }).click();
   // a „most” jelölés csak a mai napon látszik (ha az idő az ablakon belül van)
   const nowCount = await page.getByTestId('now-label').count();
@@ -346,7 +346,7 @@ test('Megkezdett / lezárt kiszállás nem helyezhető át; részletpanel, Escap
   const page = await ctx.newPage();
   await login(page, USERS.dispatcher);
   await openBoard(page, todayIso());
-  for (const id of ['v-v11-nagy-1', 'v-v11-nagy-2']) {
+  for (const id of ['v-v11-kovacs-1', 'v-v11-kovacs-2']) {
     const card = page.locator(`[data-visit-id="${id}"]`);
     await expect(card).not.toHaveClass(/movable/);
     await card.click();
