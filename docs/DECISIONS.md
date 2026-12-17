@@ -40,14 +40,14 @@ Formátum: döntés · indoklás · következmény. Minden döntés módosíthat
 | D-34 | Húzás saját Pointer Events alapon, a sáv téglalapjához mérve, 30 perces rácsra, megfogási eltolással; széleknél automatikus görgetés csak a rács belsejébe lépés után | V1.1 S6; nincs új függőség, érintésen is működik | Angular CDK drag-drop |
 | D-35 | Húzás nélküli út: „Kiosztás…” / „Áthelyezés…” párbeszéd és érintéses „Elhelyezés” mód, ugyanazzal az előnézettel és megerősítéssel; a párbeszéd fókuszcsapdás | V1.1 S7, V11-06, audit A-03 | – |
 | D-36 | Előnézet kliensoldali `checkAssignment`-tel a technikus adott napi összes foglalásából; a párbeszéd dátuma lépteti a naptárt (így minden foglalás betöltődik), Mégse visszaállítja; betöltés alatt nincs megerősítés | V1.1 S8, audit A-02/A-05; a döntés a szerveré | Külön lekérdezés a párbeszédben |
-| D-37 | Bizonytalan hálózati hiba után a kliens újraolvassa a munkalapot (legfeljebb 6 s), és csak az elvárt állapot esetén jelez sikert | V1.1 S9 | Vak újrapróbálás |
+| D-37 | Bizonytalan hálózati hiba után a kliens újraolvassa a munkalapot (legfeljebb 6 s), és csak akkor jelez sikert, ha a szerver a kért, a kiindulótól eltérő beosztást mutatja; változatlan beosztás nem menthető | V1.1 S9, audit A-06 | Vak újrapróbálás |
 | D-38 | Terheltség: „x / y óra” + sáv; x a nem lemondott kiszállások ideje puffer nélkül, y a munkaidő mínusz távollét (`dayLoad`); százalék nincs | V1.1 S10; a megbízás csak tesztelt számítást enged | – |
 | D-39 | Nincs „Sürgős” jelvény és értesítési harang | V1.1 S11: nincs adatforrás | Prioritás mező (V1.2) |
 | D-40 | `bootstrap-icons` (MIT) és `@fontsource-variable/inter` (OFL-1.1) helyben csomagolva | V1.1 S12: offline demó | CDN |
 | D-41 | Vállalatnév: `environment.organizationName` = „Multi Alarm Zrt.”; a demóadatok fiktívek | V1.1 S13, megbízás | – |
 | D-42 | Fejléc-kereső csak munkaszervezőnek, a jogosult adatokból, kliensoldalon, ≥ 2 karakter | V1.1 S14 | Szerveroldali kereső (V1.2) |
 | D-43 | Terheléses adatkészlet (`seed:load`, determinisztikus) és mérés (`test:perf`); a normál seed mai V1.1 kiszállásai a valós órához igazodnak (befejezett már véget ért, folyamatban lévő már elkezdődött; 10:00 előtt visszalépnek ütemezettre), a 10:30-as geometriai próbaelem rögzített | V1.1 S15; a terhelési önellenőrzés jelezte a jövőbeli „folyamatban” állapotot | Rögzített órák |
-| D-44 | A naptár kiszállás-lekérdezése az első eredményt csak a szervertől fogadja el (`watchQueryServerFirst`, 8 s után gyorsítótár-tartalék); tartományváltáskor betöltésjelzés | A terhelésmérés mutatta: napiról hetire váltáskor a Firestore gyorsítótár csak a mai nap kiszállásait adta | Gyorsítótár azonnali megjelenítése |
+| D-44 | A naptár kiszállás-lekérdezése az első eredményt csak a szervertől fogadja el (`watchQueryServerFirst`); 8 s szerverválasz nélkül hibaállapot Újra gombbal (nem gyorsítótár-tartalom); tartományváltáskor betöltésjelzés | A terhelésmérés mutatta: napiról hetire váltáskor a Firestore gyorsítótár csak a mai nap kiszállásait adta | Gyorsítótár azonnali megjelenítése |
 | D-45 | Akadálymentességi próba: `@axe-core/playwright` (MPL-2.0, csak fejlesztői függőség, nem kerül a buildbe) | WCAG AA mérés automatikusan | Kézi kontrasztmérés |
 
 ## Feltételezések

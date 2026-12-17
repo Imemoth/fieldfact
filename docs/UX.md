@@ -89,3 +89,7 @@ Terv és döntések: `docs/V1.1-PLAN.md`, `docs/DECISIONS.md` D-29…D-45. Képe
 **Kiosztás és áthelyezés.** Három egyenértékű út: (1) húzás a várólistáról vagy egy ütemezett kártyáról a sávra (30 perces rácsra illesztett szellemkép, széleken automatikus görgetés); (2) „Kiosztás…” / „Áthelyezés…” párbeszéd billentyűzettel; (3) érintésnél „Elhelyezés” mód, majd koppintás a sávra. Mindhárom ugyanabba a párbeszédbe fut: technikus (nem alkalmasak az okkal), dátum, kezdés, jelenlegi → új beosztás, pufferek, előzetes ellenőrzés. Mentés csak kifejezett megerősítéssel; a döntést a szerver hozza. Megkezdett és lezárt kiszállás nem helyezhető át. A párbeszéd fókuszcsapdás, Escape / Mégse után az eredeti nap és a fókusz visszaáll.
 
 **Hibák a párbeszédben.** Ütközés vagy közben foglalt időpont: „… A korábbi beosztás változatlan maradt.” + friss időpontajánlat. Megváltozott munkalap-állapot (`INVALID_STATE`): a párbeszéd bezárul, értesítő. Bizonytalan hálózati hiba: a kliens újraolvassa a munkalapot, és csak a tényleges állapot alapján jelez sikert vagy hibát.
+
+**Naptár betöltési hiba.** Ha 8 másodpercen belül nem érkezik szerverválasz, vagy a lekérdezés hibát ad, a naptár helyén külön hibaállapot jelenik meg („A naptár nem tölthető be”, magyarázat, „Újra” gomb), nem üres naptár. Az „Újra” ugyanazt a napot vagy hetet kéri le újra; a nézet és a szűrők nem változnak.
+
+**Változatlan áthelyezés.** Ha az áthelyező párbeszédben a technikus és a kezdés megegyezik a jelenlegivel, a megerősítés tiltott („Az új beosztás megegyezik a jelenlegivel”).

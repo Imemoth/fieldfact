@@ -86,8 +86,10 @@ test('Naptár betöltési hiba: külön hibaállapot (nem üres naptár); Újra 
     await page.getByRole('button', { name: 'Hét', exact: true }).click();
     await expect(page.locator('ff-week-view')).toBeVisible();
     const title = page.locator('#board-title');
+    const thisWeek = await title.innerText();
     await ctx.setOffline(true);
     await page.getByRole('button', { name: 'Következő hét' }).click();
+    await expect(title).not.toHaveText(thisWeek); // a cím már a következő hétre váltott
     const weekTitle = await title.innerText();
     const err = page.getByTestId('board-error');
     await expect(err).toBeVisible({ timeout: 20_000 });

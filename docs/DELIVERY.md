@@ -77,7 +77,7 @@ Terv: `docs/V1.1-PLAN.md`. Állapot: ⬜ nincs kész · 🟨 folyamatban · ✅ 
 | V11-03 | Világos téma petrol oldalsávval, szemantikus színváltozók, kontraszt | ✅ | E2E 4 téma–irány pár + képernyőképek, axe WCAG AA | `v11-dispatch`, `v11-visual` ✅ (axe: súlyos/kritikus 0, 3 oldal × 2 téma) |
 | V11-04 | Felhasználónkénti, verziózott preferenciák, hibatűrés, visszaállítás, szerepkörhöz illő útvonalak | ✅ | egység (validálás, sérült tároló) + E2E (újratöltés, két felhasználó, kijelentkezés) | `preferences.spec` 7 ✅, `v11-dispatch` ✅ |
 | V11-05 | Összecsukható oldalsáv és várólista, jogosultságszűrt keresés, szűrők hatóköre, sűrűség, saját görgetés | ✅ | E2E + nagyított nézet + fókuszvisszaadás | `v11-dispatch`, `v11-visual` (125/200 %), `v11-regressions` A-01 ✅ |
-| V11-06 | Kiosztás és átütemezés húzással, billentyűzettel, érintéssel; előnézet, megerősítés, hibakezelés | ⚠️ | E2E mindkét tengelyen, hibás esetek (útvonal-hamisítás), A-04/A-05 integráció | `v11-dispatch`, `v11-acceptance`, `v11-regressions` ✅; valódi eszközös érintés és a naptár betöltési hibaállapota ellenőrizetlen |
+| V11-06 | Kiosztás és átütemezés húzással, billentyűzettel, érintéssel; előnézet, megerősítés, hibakezelés | ⚠️ | E2E mindkét tengelyen, hibás esetek (útvonal-hamisítás), A-04/A-05 integráció | `v11-dispatch`, `v11-acceptance`, `v11-regressions` ✅ (A-06 igazolt áthelyezés, betöltési hibaállapot); **valódi iPhone Safari: NOT RUN** – `docs/V1.1-IPHONE-CHECKLIST.md` |
 | V11-07 | Munkalap, időpontajánlás csoportosítva, technikusi mobil (két lezárási ág), ügyfélfoglalás, levélnézet jelölése, egységes felületek | ✅ | E2E + mobil képernyőképek | `v11-screens` 7 ✅, `demo-flow` ✅ |
 | V11-08 | Közös adat és szabály a két naptárhoz, réteghatárok, Angular-minták | ✅ | lint (Firebase-import szabály), kódátnézés, egységtesztek | lint 0, független audit: réteghatár rendben |
 | V11-09 | Terheléses adatkészlet és mérés, 5 képernyőméret, friss telepítés, átadási csomag | ✅ | `seed:load` + `test:perf`, `v11-visual`, `fresh-install-check.sh`, V1.1-REPORT | perf.json (medián: nap 375 ms, hét 315 ms, tengely 47 ms); fresh-install: 6. fejezet |
@@ -86,5 +86,6 @@ Terv: `docs/V1.1-PLAN.md`. Állapot: ⬜ nincs kész · 🟨 folyamatban · ✅ 
 
 - **Ág:** `feat/v1.1-dispatch-ux` (helyi). **Utolsó ellenőrzött kódcommit:** `c9cbd4d`; végső futás 2026-12-17: build 0, lint 0, egység 40 + 28 ✅, integráció 33/33 ✅, E2E 35/35 (0 kihagyott) ✅, A-05 10/10 ✅, terhelés 1/1 ✅. Naplók: `artifacts/v1.1/final/`. Beszámoló: `docs/V1.1-REPORT.md`.
 - **Friss telepítés (A-01):** az utolsó commit után futtatva, eredmény a V1.1 átadási üzenetben és `artifacts/v1.1/final/fresh-install.log`.
-- **Nyitott hibák / korlátok:** `docs/V1.1-REPORT.md` 7. fejezet (A-06, A-08, A-10, A-12, A-14, A-15, valós eszközös mobilteszt).
+- **Második kör:** A-06 és a naptár betöltési hibaállapota javítva, regressziós próbával (`docs/V1.1-REPORT.md` 6b). Valódi iPhone Safari próba: NOT RUN.
+- **Nyitott hibák / korlátok:** `docs/V1.1-REPORT.md` 7. fejezet (A-08, A-10, A-12, A-14, A-15, valódi iPhone próba).
 - **Következő konkrét lépés:** felhasználói átnézés; publikálás (push, PR, merge) csak külön engedéllyel.
