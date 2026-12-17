@@ -32,6 +32,23 @@ Formátum: döntés · indoklás · következmény. Minden döntés módosíthat
 | D-27 | Az ügyfélnek legkorábban a „holnap” és a „most + 24 óra” közül a későbbi időpont ajánlható | Záró audit #5: a saját foglalását az ügyfél mindig módosíthassa | `customerBookingWindow` |
 | D-28 | Kompetencia és terület nem törölhető (csak átnevezhető); technikusi profil nem szűkíthető úgy, hogy meglévő jövőbeli foglalás szabálytalanná váljon | Záró audit #7–8: hivatkozási integritás | Törlés/archiválás későbbi ütemben, hivatkozás-ellenőrzéssel |
 | D-21 | Demó cégnév: *FieldFact Demo Szerviz Kft.*, ügyfél: *Példa Üzletlánc Kft.*, címek `example.test` domainnel | Valós céges/személyes adat nélkül [M] | – |
+| D-29 | Téma: Bootstrap 5.3 `data-bs-theme` + szemantikus `--ff-*` változók; az `index.html` előre sötét (nincs világos felvillanás) | V1.1 S1: egy helyen hangolható, Bootstrap-kompatibilis | Külön SCSS build témánként |
+| D-30 | Megjelenési preferenciák böngészőn belül: `PreferencesStore` port + `LocalStoragePreferencesStore`, kulcs `fieldfact.prefs.v1.<uid>`, mezőnkénti validálás, sérült/tiltott tároló esetén alapérték | V1.1 S2, V11-04 | Firestore `users/{uid}.prefs` (V1.2) |
+| D-31 | Egy idővonal-modell (`TimeScale`) és egy `ff-day-timeline` komponens `axis` bemenettel; 30 perc = 48 px vízszintesen, 36 px függőlegesen | V1.1 S3: azonos adat és művelet mindkét tengelyen, tesztelhető geometria | Két külön komponens |
+| D-32 | Időablak: 07–19, bővítve a munkaidőkre és a kiszállásokra (pufferrel), egész órára. A távollét **nem** bővít, a sávja az ablakra vágva jelenik meg | V1.1 S4; a terhelésmérés mutatta, hogy egy egész napos távollét 00–24-re nyújtotta a naptárt | Teljes 0–24 |
+| D-33 | Pontosan időarányos kártya, nincs minimális méret; keskeny kártyán a záró időpont új sorba törik | V1.1 S5, audit A-04 | Minimum méret (torzít) |
+| D-34 | Húzás saját Pointer Events alapon, a sáv téglalapjához mérve, 30 perces rácsra, megfogási eltolással; széleknél automatikus görgetés csak a rács belsejébe lépés után | V1.1 S6; nincs új függőség, érintésen is működik | Angular CDK drag-drop |
+| D-35 | Húzás nélküli út: „Kiosztás…” / „Áthelyezés…” párbeszéd és érintéses „Elhelyezés” mód, ugyanazzal az előnézettel és megerősítéssel; a párbeszéd fókuszcsapdás | V1.1 S7, V11-06, audit A-03 | – |
+| D-36 | Előnézet kliensoldali `checkAssignment`-tel a technikus adott napi összes foglalásából; a párbeszéd dátuma lépteti a naptárt (így minden foglalás betöltődik), Mégse visszaállítja; betöltés alatt nincs megerősítés | V1.1 S8, audit A-02/A-05; a döntés a szerveré | Külön lekérdezés a párbeszédben |
+| D-37 | Bizonytalan hálózati hiba után a kliens újraolvassa a munkalapot (legfeljebb 6 s), és csak az elvárt állapot esetén jelez sikert | V1.1 S9 | Vak újrapróbálás |
+| D-38 | Terheltség: „x / y óra” + sáv; x a nem lemondott kiszállások ideje puffer nélkül, y a munkaidő mínusz távollét (`dayLoad`); százalék nincs | V1.1 S10; a megbízás csak tesztelt számítást enged | – |
+| D-39 | Nincs „Sürgős” jelvény és értesítési harang | V1.1 S11: nincs adatforrás | Prioritás mező (V1.2) |
+| D-40 | `bootstrap-icons` (MIT) és `@fontsource-variable/inter` (OFL-1.1) helyben csomagolva | V1.1 S12: offline demó | CDN |
+| D-41 | Vállalatnév: `environment.organizationName` = „Multi Alarm Zrt.”; a demóadatok fiktívek | V1.1 S13, megbízás | – |
+| D-42 | Fejléc-kereső csak munkaszervezőnek, a jogosult adatokból, kliensoldalon, ≥ 2 karakter | V1.1 S14 | Szerveroldali kereső (V1.2) |
+| D-43 | Terheléses adatkészlet (`seed:load`, determinisztikus) és mérés (`test:perf`); a normál seed mai V1.1 kiszállásai a valós órához igazodnak (befejezett már véget ért, folyamatban lévő már elkezdődött; 10:00 előtt visszalépnek ütemezettre), a 10:30-as geometriai próbaelem rögzített | V1.1 S15; a terhelési önellenőrzés jelezte a jövőbeli „folyamatban” állapotot | Rögzített órák |
+| D-44 | A naptár kiszállás-lekérdezése az első eredményt csak a szervertől fogadja el (`watchQueryServerFirst`, 8 s után gyorsítótár-tartalék); tartományváltáskor betöltésjelzés | A terhelésmérés mutatta: napiról hetire váltáskor a Firestore gyorsítótár csak a mai nap kiszállásait adta | Gyorsítótár azonnali megjelenítése |
+| D-45 | Akadálymentességi próba: `@axe-core/playwright` (MPL-2.0, csak fejlesztői függőség, nem kerül a buildbe) | WCAG AA mérés automatikusan | Kézi kontrasztmérés |
 
 ## Feltételezések
 

@@ -4,6 +4,8 @@
 
 FieldFact egy helyszíni szervizmunkákat szervező webalkalmazás: munkalap, ügyfél-időpontfoglalás linkről, technikus-ütemezés terület, szaktudás és valós kapacitás alapján, mobil munkavégzés, lezárás és PDF munkalap.
 
+**V1.1 (helyi fejlesztési ág `feat/v1.1-dispatch-ux`):** új munkaszervezői felület – oldalsávos elrendezés, sötét / világos / rendszer téma, napi idővonal vízszintes és függőleges tengellyel, heti nézet, várólista, kiosztás és átütemezés húzással, billentyűzettel és érintéssel, előnézettel és megerősítéssel; felhasználónkénti megjelenési beállítások. Részletek: [docs/V1.1-REPORT.md](docs/V1.1-REPORT.md).
+
 Ez az **első kiadás**, amely **kizárólag helyi Firebase Emulator Suite környezetben** fut (`demo-fieldfact` projekt). Éles Firebase-projekt, fizetős erőforrás és valódi levélküldés nincs benne. Minden demóadat fiktív.
 
 ## Előfeltételek
@@ -80,8 +82,10 @@ Jelszó nélkül a szkript jelszóbeállító linket ír ki. A szkript alapból 
 | `npm run lint` | ESLint a webes kódra (benne az architektúra-szabály: Firebase SDK csak az adapterrétegben) + TypeScript-ellenőrzés a Functionsre, a közös logikára és a tesztekre |
 | `npm run test:unit` | közös üzleti logika (Vitest) + Angular egységtesztek |
 | `npm run test:integration` | Security Rules, Cloud Functions és az elfogadási próbák (A-02…A-08) emulátor ellen; magától indítja és leállítja az emulátorokat |
-| `npm run test:e2e` | Playwright végponttól végpontig (asztali + mobil nézet); a bemutató teljes története. Képernyőképek: `artifacts/screenshots/` |
+| `npm run test:e2e` | Playwright végponttól végpontig (asztali + mobil nézet); a bemutató teljes története. Képernyőképek: `artifacts/screenshots/` (V1) és `artifacts/v1.1/screens/` (V1.1); a V1.1 próbák között WCAG AA mérés (axe) is fut |
 | `npm run test:stability` | az A-05 versenyhelyzeti próba tízszer egymás után |
+| `npm run test:perf` | V1.1 terhelésmérés: `seed:load` adathalmaz (36 technikus, 200 kiszállás), napi/heti megjelenés és tengelyváltás ideje → `artifacts/v1.1/perf/perf.json` |
+| `npm run seed:load` | terheléses demóadat a futó emulátorba (a normál demó + 36 technikus, 200 kiszállás, önellenőrzéssel) |
 | `bash scripts/fresh-install-check.sh` | A-01: tiszta klón → telepítés → build → emulátor + seed + füstpróba |
 
 Az integrációs és E2E parancsok saját emulátort indítanak, ezért előtte állítsd le a futó `npm run demo`-t (ugyanazokat a portokat használják).
@@ -110,10 +114,13 @@ docs/        termék, folyamatok, domain, architektúra, UX, döntések, száll�
 - [docs/DECISIONS.md](docs/DECISIONS.md): döntések és feltételezések
 - [docs/DELIVERY.md](docs/DELIVERY.md): mérföldkövek, elfogadási próbák, követelmények állapota
 - [docs/DEMO.md](docs/DEMO.md): 5 perces bemutató szerepkörönként
-- [docs/FINAL-REPORT.md](docs/FINAL-REPORT.md): zárójelentés
+- [docs/FINAL-REPORT.md](docs/FINAL-REPORT.md): V1 zárójelentés
+- [docs/V1.1-PLAN.md](docs/V1.1-PLAN.md): V1.1 terv
+- [docs/V1.1-REPORT.md](docs/V1.1-REPORT.md): V1.1 beszámoló, ötperces demó, bizonyítékok
 
 ## Csak helyben működő részek
 
 - A levélküldés a `mail` kollekcióba ír (a Firebase Trigger Email bővítménnyel kompatibilis szerkezetben), és a helyi levélnézetben olvasható. Valódi kézbesítés nincs.
 - A `devMailbox` végpont csak emulátorban válaszol.
 - Az Auth meghívó és a jelszóbeállító link az Auth-emulátor linkje.
+- A megjelenési beállítások (téma, tengely, sűrűség, összecsukott panelek) a böngésző `localStorage`-ában, felhasználónként tárolódnak.
