@@ -196,14 +196,14 @@ async function seedV11Day(ctx: {
   const techName: Record<string, string> = { 'u-kovacs': 'Kovács Kristóf', 'u-szabo': 'Szabó Sándor' };
   // A „mai” kiszállások a valós órához igazodnak, hogy az állapotok hihetők maradjanak:
   // a befejezett már véget ért, a folyamatban lévő már elkezdődött. A = Kovács folyamatban lévő munkájának kezdete
-  // (az aktuális félóra eleje, 09:30 és 12:30 közé szorítva, hogy minden a 08:00–16:00 munkaidőbe essen pufferrel együtt).
+  // (az aktuális félóra eleje, 10:00 és 12:30 közé szorítva, hogy minden a 08:00–16:00 munkaidőbe essen pufferrel együtt).
   // Ha az óra ezt nem engedi (pl. kora reggel), az állapot visszalép (befejezett → folyamatban → ütemezett).
   const hm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
   const nowMin = Math.floor((now - zonedMs(today, '00:00')) / 60_000);
-  const A = Math.min(12 * 60 + 30, Math.max(9 * 60 + 30, Math.floor(nowMin / 30) * 30));
+  const A = Math.min(12 * 60 + 30, Math.max(10 * 60, Math.floor(nowMin / 30) * 30));
   // Szabó Sándor 10:30-as, 60 perces munkája rögzített: ezen mérjük az elfogadási geometriát (10:30 + 60 perc = 2 egység).
   const plan: { key: string; siteId: string; serviceId: string; tech: string; date: string; time: string; state: 'completed' | 'in_progress' | 'scheduled'; desc: string }[] = [
-    { key: 'v11-kovacs-1', siteId: 's-budapest', serviceId: 'alarm-check', tech: 'u-kovacs', date: today, time: hm(A - 60), state: 'completed', desc: 'Negyedéves riasztó-ellenőrzés.' },
+    { key: 'v11-kovacs-1', siteId: 's-budapest', serviceId: 'fire-maintenance', tech: 'u-kovacs', date: today, time: hm(A - 90), state: 'completed', desc: 'Negyedéves tűzjelző szemle.' },
     { key: 'v11-kovacs-2', siteId: 's-minta', serviceId: 'alarm-fault', tech: 'u-kovacs', date: today, time: hm(A), state: 'in_progress', desc: 'A riasztóközpont akkumulátorhibát jelez.' },
     { key: 'v11-kovacs-3', siteId: 's-budapest', serviceId: 'alarm-fault', tech: 'u-kovacs', date: today, time: hm(A + 120), state: 'scheduled', desc: 'Kezelőegység cseréje.' },
     { key: 'v11-szabo-1', siteId: 's-budapest', serviceId: 'fire-maintenance', tech: 'u-szabo', date: today, time: '10:30', state: 'scheduled', desc: 'Negyedéves tűzjelző szemle.' },

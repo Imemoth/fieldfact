@@ -352,7 +352,7 @@ test('Megkezdett / lezárt kiszállás nem helyezhető át; részletpanel, Escap
     const label = (await page.locator(`[data-visit-id="${id}"]`).getAttribute('aria-label')) ?? '';
     if (/Befejezve|Folyamatban/.test(label)) ids.push(id);
   }
-  test.skip(ids.length === 0, 'Nincs megkezdett vagy lezárt mai kiszállás (a seed 09:30 előtt futott) – ellenőrizetlen.');
+  test.skip(ids.length === 0, 'Nincs megkezdett vagy lezárt mai kiszállás (a seed 10:00 előtt futott) – ellenőrizetlen.');
   for (const id of ids) {
     const card = page.locator(`[data-visit-id="${id}"]`);
     await expect(card).not.toHaveClass(/movable/);
