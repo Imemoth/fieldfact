@@ -9,6 +9,8 @@ export const environment = {
     apiKey: 'demo-api-key',
     authDomain: 'demo-fieldfact.firebaseapp.com',
   },
+  /** Fiktív demó szervezetnév az oldalsávban (V1.1 S13). */
+  organizationName: 'Multi Alarm Zrt.',
   functionsRegion: 'europe-central2',
   emulatorPorts: { auth: 9099, firestore: 8080, functions: 5001 },
 };

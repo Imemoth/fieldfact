@@ -1,0 +1,40 @@
+// Oldalfejléc
+.ff-page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+.ff-page-head p { margin: .15rem 0 0; color: var(--ff-text-muted); }
+
+// ---- Mobil (technikus) ----
+.ff-next-card { background: linear-gradient(135deg, #12343A, #0F2A2F); color: #fff; border-radius: 1rem; padding: 1.1rem; position: relative; overflow: hidden; border: 1px solid rgba(94, 234, 212, .25); }
+.ff-next-card a { color: var(--ff-mint); }
+.ff-touch { min-height: 48px; font-size: 1.05rem; }
+.ff-sticky-actions { position: sticky; bottom: 0; background: linear-gradient(to top, var(--ff-bg) 75%, transparent); padding: .75rem 0; z-index: 5; }
+// Nyitott mezőnél (mobil billentyűzet) a gombsor nem rögzített, így nem takarja a fókuszált mezőt (V11-07)
+form:focus-within .ff-sticky-actions { position: static; background: none; }
+html { scroll-padding-bottom: 96px; }
+
+// ---- Ügyfél foglalás ----
+.ff-slot { min-width: 5.5rem; }
+.ff-day-btn { min-width: 5.5rem; line-height: 1.15; }
+.ff-day-btn[aria-pressed='true'],
+.ff-slot[aria-pressed='true'] {
+  background-color: var(--ff-petrol) !important; border-color: var(--ff-petrol) !important; color: #fff !important;
+  font-weight: 700; box-shadow: 0 0 0 3px rgba($ff-mint, .9); transition: none;
+  &::before { content: '✓ '; }
+}
+[data-bs-theme='dark'] .ff-day-btn[aria-pressed='true'], [data-bs-theme='dark'] .ff-slot[aria-pressed='true'] {
+  background-color: var(--ff-accent) !important; border-color: var(--ff-accent) !important; color: var(--ff-on-accent) !important; box-shadow: 0 0 0 3px rgba(255, 255, 255, .5);
+}
+.ff-day-btn[aria-pressed='false'], .ff-slot[aria-pressed='false'] {
+  @media (hover: none) { &:hover { background-color: transparent; color: inherit; } }
+}
+
+// ---- Belépés ----
+.ff-login-bg { min-height: 100vh; background: radial-gradient(1200px 600px at 80% -10%, #164048 0%, transparent 60%), #0C151C; position: relative; overflow: hidden; }
+.ff-route-motif {
+  position: absolute; inset: 0; pointer-events: none; opacity: .18;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='80' viewBox='0 0 600 80'%3E%3Cpath d='M0 60 C 120 10, 200 70, 320 30 S 520 10, 600 40' stroke='%235EEAD4' stroke-width='2' fill='none' stroke-dasharray='2 8' stroke-linecap='round'/%3E%3Ccircle cx='320' cy='30' r='4' fill='%2399F6E4'/%3E%3Ccircle cx='600' cy='40' r='4' fill='%235EEAD4'/%3E%3C/svg%3E");
+  background-repeat: repeat-x; background-position: right center;
+}
+
+// Nyilvános oldalak fejléce (ügyfél foglalás) – márkaszínű sáv mindkét témában.
+.ff-topbar { background: var(--ff-side-bg); color: #fff; }
+.ff-topbar a, .ff-topbar .navbar-brand { color: #fff; }

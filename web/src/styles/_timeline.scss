@@ -1,0 +1,17 @@
+// Naptár (nap/hét) – témafüggetlen tokenekkel. Az új idővonal-stílusok ide kerülnek.
+.ff-cal { --hour: 52px; display: grid; overflow-x: auto; border: 1px solid var(--ff-border); border-radius: .75rem; background: var(--ff-surface); }
+.ff-cal-head { position: sticky; top: 0; background: var(--ff-surface-2); color: var(--ff-heading); font-weight: 600; font-size: .85rem; padding: .4rem .5rem; border-right: 1px solid var(--ff-border); z-index: 2; }
+.ff-cal-hours { position: relative; border-right: 1px solid var(--ff-border); }
+.ff-cal-hour { height: var(--hour); font-size: .75rem; color: var(--ff-text-muted); padding: 0 .35rem; border-top: 1px solid var(--ff-grid-line); }
+.ff-cal-col { position: relative; border-right: 1px solid var(--ff-border); min-width: 160px; background-image: repeating-linear-gradient(to bottom, var(--ff-grid-line) 0, var(--ff-grid-line) 1px, transparent 1px, transparent var(--hour)); }
+.ff-cal-off { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(45deg, var(--ff-off-a), var(--ff-off-a) 6px, var(--ff-off-b) 6px, var(--ff-off-b) 12px); }
+.ff-cal-event { position: absolute; left: 4px; right: 4px; border-radius: .45rem; background: var(--ff-st-scheduled-bg); border-left: 4px solid var(--ff-st-scheduled-edge); color: var(--ff-st-scheduled-text); padding: .2rem .4rem; font-size: .78rem; line-height: 1.2; overflow: hidden; text-decoration: none; }
+.ff-cal-event.in_progress { background: var(--ff-st-in_progress-bg); border-left-color: var(--ff-st-in_progress-edge); color: var(--ff-st-in_progress-text); }
+.ff-cal-event.completed { background: var(--ff-st-completed-bg); border-left-color: var(--ff-st-completed-edge); color: var(--ff-st-completed-text); }
+.ff-cal-buffer { position: absolute; left: 10px; right: 10px; background: var(--ff-buffer); border-radius: .3rem; }
+.ff-week { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--ff-surface); border: 1px solid var(--ff-border); border-radius: .75rem; overflow: hidden; }
+.ff-week th { background: var(--ff-surface-2); color: var(--ff-heading); font-size: .85rem; padding: .45rem; font-weight: 600; }
+.ff-week td { vertical-align: top; border-top: 1px solid var(--ff-border); border-left: 1px solid var(--ff-border); padding: .35rem; min-width: 120px; height: 70px; }
+.ff-week .ff-week-chip { display: block; background: var(--ff-st-scheduled-bg); border-left: 3px solid var(--ff-st-scheduled-edge); color: var(--ff-st-scheduled-text); border-radius: .35rem; padding: .15rem .35rem; margin-bottom: .25rem; font-size: .78rem; text-decoration: none; }
+.ff-week .ff-week-chip.completed { background: var(--ff-st-completed-bg); border-left-color: var(--ff-st-completed-edge); color: var(--ff-st-completed-text); }
+.ff-week .ff-week-chip.in_progress { background: var(--ff-st-in_progress-bg); border-left-color: var(--ff-st-in_progress-edge); color: var(--ff-st-in_progress-text); }

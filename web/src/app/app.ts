@@ -1,48 +1,32 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { ROLE_LABELS } from '@shared';
+import { PreferencesService } from './core/preferences.service';
 import { SessionService } from './core/session.service';
 import { ToastService } from './core/toast.service';
-import { DevMailboxApi } from './core/ports';
-
-interface NavItem {
-  path: string;
-  label: string;
-  show: () => boolean;
-}
+import { HeaderComponent } from './shell/header.component';
+import { SidebarComponent } from './shell/sidebar.component';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, SidebarComponent, HeaderComponent],
   template: `
-    <a class="visually-hidden-focusable position-absolute top-0 start-0 p-2 bg-white" href="#fo-tartalom">Ugrás a tartalomra</a>
-    @if (showNav()) {
-      <nav class="navbar navbar-expand-lg ff-topbar no-print" aria-label="Fő navigáció">
-        <div class="ff-route-motif"></div>
-        <div class="container-fluid position-relative">
-          <a class="navbar-brand" [routerLink]="session.homeRoute()">FieldFact</a>
-          <button class="navbar-toggler" type="button" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()" aria-controls="ff-nav" aria-label="Menü">
-            <span class="navbar-toggler-icon"></span>
-          </button>
-          <div class="collapse navbar-collapse" [class.show]="menuOpen()" id="ff-nav">
-            <ul class="navbar-nav me-auto gap-1">
-              @for (item of visibleNav(); track item.path) {
-                <li class="nav-item"><a class="nav-link" [routerLink]="item.path" routerLinkActive="active" (click)="menuOpen.set(false)">{{ item.label }}</a></li>
-              }
-            </ul>
-            <div class="d-flex align-items-center gap-2 text-white small py-2 py-lg-0">
-              <span><strong>{{ session.user()?.displayName }}</strong> · {{ roleText() }}</span>
-              <button type="button" class="btn btn-sm btn-outline-light" (click)="session.signOut()">Kilépés</button>
-            </div>
-          </div>
+    <a class="visually-hidden-focusable position-absolute top-0 start-0 p-2 ff-skip" href="#fo-tartalom">Ugrás a tartalomra</a>
+    @if (!session.ready()) {
+      <div class="ff-splash" role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Betöltés…</div>
+    } @else if (showShell()) {
+      <div class="ff-app" [class.nav-collapsed]="prefs.prefs().navCollapsed" [class.mobile-open]="mobileOpen()">
+        <ff-sidebar id="ff-sidebar" [collapsed]="prefs.prefs().navCollapsed" (toggleCollapse)="toggleNav()" (navigate)="mobileOpen.set(false)" />
+        @if (mobileOpen()) { <div class="ff-backdrop" (click)="mobileOpen.set(false)" aria-hidden="true"></div> }
+        <div class="ff-content">
+          <ff-header (openMenu)="mobileOpen.set(true)" />
+          <main id="fo-tartalom" tabindex="-1" class="ff-main-area"><router-outlet /></main>
         </div>
-      </nav>
+      </div>
+    } @else {
+      <main id="fo-tartalom" tabindex="-1"><router-outlet /></main>
     }
-    <main id="fo-tartalom" tabindex="-1">
-      <router-outlet />
-    </main>
     <div class="toast-container position-fixed bottom-0 end-0 p-3" aria-live="polite" aria-atomic="true">
       @for (t of toast.toasts(); track t.id) {
         <div class="toast show align-items-center border-0 text-bg-{{ t.kind }}" role="status">
@@ -54,13 +38,15 @@ interface NavItem {
       }
     </div>
   `,
+  host: { '(document:keydown.escape)': 'mobileOpen.set(false)' },
 })
 export class App {
   protected readonly session = inject(SessionService);
   protected readonly toast = inject(ToastService);
+  /** A téma-effekt az injektálással indul. */
+  protected readonly prefs = inject(PreferencesService);
   private readonly router = inject(Router);
-  private readonly mailbox = inject(DevMailboxApi);
-  protected readonly menuOpen = signal(false);
+  protected readonly mobileOpen = signal(false);
   private readonly url = toSignal(
     this.router.events.pipe(
       filter((e) => e instanceof NavigationEnd),
@@ -68,21 +54,9 @@ export class App {
     ),
     { initialValue: '' },
   );
-  protected readonly showNav = computed(() => !!this.session.user() && !/^\/(foglalas|belepes|jelszo-beallitas)/.test(this.url()));
-  private readonly nav: NavItem[] = [
-    { path: '/szervezes', label: 'Naptár', show: () => this.session.has('dispatcher') },
-    { path: '/munkalapok', label: 'Munkalapok', show: () => this.session.has('dispatcher') },
-    { path: '/ugyfelek', label: 'Ügyfelek', show: () => this.session.has('dispatcher') },
-    { path: '/objektumok', label: 'Objektumok', show: () => this.session.has('dispatcher') },
-    { path: '/technikusok', label: 'Technikusok', show: () => this.session.has('dispatcher', 'admin') },
-    { path: '/feladataim', label: 'Feladataim', show: () => this.session.has('technician') },
-    { path: '/admin/munkatarsak', label: 'Munkatársak', show: () => this.session.has('admin') },
-    { path: '/admin/beallitasok', label: 'Beállítások', show: () => this.session.has('admin') },
-    { path: '/fejleszto/levelek', label: 'Levélnézet (teszt)', show: () => this.mailbox.enabled },
-  ];
-  protected readonly visibleNav = computed(() => {
-    this.session.roles();
-    return this.nav.filter((n) => n.show());
-  });
-  protected readonly roleText = computed(() => this.session.roles().map((r) => ROLE_LABELS[r]).join(', '));
+  protected readonly showShell = computed(() => !!this.session.user() && !/^\/(foglalas|belepes|jelszo-beallitas)/.test(this.url()));
+
+  protected toggleNav(): void {
+    this.prefs.update({ navCollapsed: !this.prefs.prefs().navCollapsed });
+  }
 }
