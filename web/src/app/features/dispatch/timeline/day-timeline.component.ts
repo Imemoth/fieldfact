@@ -68,6 +68,7 @@ const STATUS_ICON: Record<string, string> = {
                 <div class="ff-tl-name-body">
                   <span class="ff-tl-name-text text-truncate" [title]="r.tech.displayName">{{ r.tech.displayName }}</span>
                   <span class="ff-tl-load" [attr.aria-label]="'Terheltség: ' + r.load">{{ r.load }}</span>
+                  <span class="ff-tl-loadbar" aria-hidden="true"><span [style.width.%]="r.loadPct"></span></span>
                   @if (r.elig && !r.elig.ok) { <span class="ff-tl-elig bad">{{ r.elig.reason }}</span> }
                   @else if (r.elig?.ok) { <span class="ff-tl-elig ok"><i class="bi bi-check2" aria-hidden="true"></i> Alkalmas{{ r.elig?.reason ? ' · ' + r.elig?.reason : '' }}</span> }
                 </div>
@@ -100,7 +101,7 @@ const STATUS_ICON: Record<string, string> = {
                     <div class="ff-tl-ghost" [class.bad]="!g.ok" [style]="place(scale().pos(g.start), scale().size(g.start, g.end))" data-testid="drop-ghost">{{ g.label }}</div>
                   }
                 }
-                @if (nowPx() !== null) { <div class="ff-tl-now" [style]="place(nowPx()!, 0)" aria-hidden="true"></div> }
+                @if (nowPx() !== null) { <div class="ff-tl-now" [style]="at(nowPx()!)" aria-hidden="true"></div> }
               </div>
             </div>
           } @empty {
@@ -170,12 +171,13 @@ export class DayTimelineComponent {
       const absences = (tech.absences ?? [])
         .filter((a) => +a.end > s.startMs && +a.start < s.endMs)
         .map((a) => ({ pos: s.pos(+a.start), size: s.size(+a.start, +a.end), reason: a.reason }));
-      const load = formatLoadHu(
-        dayLoad(tech.workingHours, (tech.absences ?? []).map((a) => ({ start: +a.start, end: +a.end })), this.date(), vs.map((v) => ({ start: +v.start, end: +v.end, status: v.status }))),
-      );
+      const dl = dayLoad(tech.workingHours, (tech.absences ?? []).map((a) => ({ start: +a.start, end: +a.end })), this.date(), vs.map((v) => ({ start: +v.start, end: +v.end, status: v.status })));
+      const load = formatLoadHu(dl);
+      const loadPct = dl.workMinutes > 0 ? Math.min(100, Math.round((dl.bookedMinutes / dl.workMinutes) * 100)) : 0;
       return {
         tech,
         load,
+        loadPct,
         elig: elig?.get(tech.uid) ?? null,
         off: offHours(tech.workingHours, s).map((o) => ({ pos: s.pos(o.start), size: s.size(o.start, o.end) })),
         absences,
