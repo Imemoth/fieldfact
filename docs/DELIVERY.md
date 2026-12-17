@@ -85,5 +85,5 @@ Terv: `docs/V1.1-PLAN.md`. Állapot: ⬜ nincs kész · 🟨 folyamatban · ✅ 
 ## 6. Aktuális állapot (V1.1), folytatási pont
 
 - **Ág:** `feat/v1.1-dispatch-ux`. **Utolsó ellenőrzött commit:** `33a54fc` (V1, minden teszt zöld: `artifacts/v1.1/baseline/`).
-- **Nyitott hibák:** –
-- **Következő konkrét lépés:** független tervellenőrzés, majd a közös arculat és a preferenciák.
+- **Nyitott hibák:** V1 E2E `edge-cases` „kézi kiosztás ütközésnél” teszt versenyhelyzetes (a kiinduló futásban 9/10).
+- **Következő konkrét lépés:** közös arculat és preferenciák (a terv ellenőrizve, 11. fejezet).
