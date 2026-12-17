@@ -4,18 +4,22 @@ import { formatDateTimeHu } from '@shared';
 import { DevMailboxApi, type DevMail, type DevMailSummary } from '../../core/ports';
 import { errorText } from '../../core/errors';
 import { UI, base64ToBlob, downloadBlob } from '../../ui/ui';
+import { PageHeaderComponent } from '../../ui/page-header.component';
 
 /** Helyi levélnézet – csak emulátoros futásnál (D-11). Valódi címzett nem kap levelet. */
 @Component({
   selector: 'ff-mailbox-page',
-  imports: [...UI],
+  imports: [PageHeaderComponent, ...UI],
   template: `
     <div class="container-fluid ff-main">
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-        <h1 class="ff-page-title">Helyi levélnézet</h1>
-        <button type="button" class="btn btn-outline-primary" (click)="load()">Frissítés</button>
+      <div class="ff-test-surface ff-mailbox">
+      <div class="ff-test-banner ff-mailbox-banner" role="note" data-testid="test-banner">
+        <i class="bi bi-cone-striped" aria-hidden="true"></i>
+        <span>Tesztfelület – a levelek nem kerülnek kézbesítésre</span>
       </div>
-      <div class="alert alert-info small">Tesztkörnyezet: a rendszer által előállított leveleket itt lehet megnyitni. Kifelé nem megy ki levél.</div>
+      <ff-page-header title="Helyi levélnézet" description="A rendszer által előállított levelek helyi másolata (emulátoros futás). Valódi címzett nem kap levelet.">
+        <button type="button" class="btn btn-ff" (click)="load()"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Frissítés</button>
+      </ff-page-header>
       @if (!api.enabled) { <ff-error text="A levélnézet csak helyi (emulátoros) futtatásnál érhető el." /> }
       @else if (error()) { <ff-error [text]="error()!" [retryable]="true" (retry)="load()" /> }
       @else if (list() === null) { <ff-loading /> }
@@ -27,7 +31,7 @@ import { UI, base64ToBlob, downloadBlob } from '../../ui/ui';
                 <button type="button" class="list-group-item list-group-item-action" [class.active]="m.id === current()?.id" (click)="open(m.id)">
                   <div class="small">{{ when(m.createdAt) }} · {{ m.to }}</div>
                   <div class="fw-semibold">{{ m.subject }}</div>
-                  @if (m.attachments.length) { <div class="small">📎 {{ m.attachments[0].filename }}</div> }
+                  @if (m.attachments.length) { <div class="small"><i class="bi bi-paperclip" aria-hidden="true"></i> {{ m.attachments[0].filename }}</div> }
                 </button>
               } @empty { <ff-empty text="Még nincs levél." /> }
             </div>
@@ -42,14 +46,15 @@ import { UI, base64ToBlob, downloadBlob } from '../../ui/ui';
                   </div>
                 }
                 @for (a of c.attachments; track a.filename) {
-                  <button type="button" class="btn btn-sm btn-outline-primary mb-2 me-2" (click)="download(a)">Melléklet letöltése: {{ a.filename }}</button>
+                  <button type="button" class="btn btn-sm btn-ff mb-2 me-2" (click)="download(a)">Melléklet letöltése: {{ a.filename }}</button>
                 }
-                <iframe title="Levél tartalma" class="w-100 border rounded" style="height: 560px" [srcdoc]="html()" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
+                <iframe title="Levél tartalma" class="w-100 border rounded ff-mail-frame" style="height: 560px" [srcdoc]="html()" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
               </div>
             } @else { <p class="ff-muted">Válassz levelet a listából.</p> }
           </div>
         </div>
       }
+      </div>
     </div>
   `,
 })

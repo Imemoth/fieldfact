@@ -4,6 +4,7 @@ import localeHu from '@angular/common/locales/hu';
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 import { routes } from './app.routes';
 import { provideFirebaseData } from './data/firebase/providers';
+import { LocalStoragePreferencesStore, PreferencesStore } from './core/preferences';
 
 registerLocaleData(localeHu);
 
@@ -14,5 +15,6 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes, withComponentInputBinding(), withInMemoryScrolling({ scrollPositionRestoration: 'top' })),
     { provide: LOCALE_ID, useValue: 'hu-HU' },
     ...provideFirebaseData(),
+    { provide: PreferencesStore, useExisting: LocalStoragePreferencesStore },
   ],
 };

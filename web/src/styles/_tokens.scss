@@ -1,0 +1,82 @@
+// Szemantikus tokenek. Minden komponens ezekre hivatkozik, nem nyers színekre.
+:root {
+  --ff-petrol: #{$ff-petrol};
+  --ff-mint: #{$ff-mint};
+  --ff-mint-light: #{$ff-mint-light};
+  --ff-offwhite: #{$ff-offwhite};
+  --ff-radius: .75rem;
+  --ff-radius-sm: .5rem;
+  --ff-space-1: .25rem; --ff-space-2: .5rem; --ff-space-3: .75rem; --ff-space-4: 1rem; --ff-space-5: 1.5rem;
+  --ff-fs-xs: .75rem; --ff-fs-sm: .8125rem; --ff-fs-md: .9375rem; --ff-fs-lg: 1.125rem; --ff-fs-xl: 1.75rem;
+  --ff-sidebar-w: 248px; --ff-sidebar-w-collapsed: 72px; --ff-queue-w: 300px;
+  // Az oldalsáv mindkét témában petrol (V11-03)
+  --ff-side-bg: #0F2A2F; --ff-side-text: #E6F1F3; --ff-side-muted: #9DB4BA;
+  --ff-side-active-bg: rgba(94, 234, 212, .16); --ff-side-active-text: #{$ff-mint};
+  --ff-now: #F87171;
+}
+
+[data-bs-theme='dark'] {
+  --ff-bg: #{$ff-night};
+  --ff-surface: #{$ff-surface-dark};
+  --ff-surface-2: #182A33;
+  --ff-surface-3: #1E3440;
+  --ff-border: #24404A;
+  --ff-border-strong: #2F5260;
+  --ff-text: #E6F1F3;
+  --ff-text-muted: #9DB4BA;
+  --ff-heading: #F3FAFB;
+  --ff-accent: #{$ff-mint};
+  --ff-accent-hover: #{$ff-mint-light};
+  --ff-on-accent: #0C1F23;
+  --ff-link: #{$ff-mint-light};
+  --ff-focus: #{$ff-mint};
+  --ff-grid-line: rgba(157, 180, 186, .14);
+  --ff-grid-line-strong: rgba(157, 180, 186, .28);
+  --ff-off-a: rgba(255, 255, 255, .025); --ff-off-b: rgba(255, 255, 255, .06);
+  --ff-absence-bg: rgba(251, 191, 36, .10); --ff-absence-text: #FCD34D;
+  --ff-buffer: rgba(94, 234, 212, .10); --ff-buffer-edge: rgba(94, 234, 212, .35);
+  // Státuszok: ütemezett = kék, folyamatban = menta, befejezett = szürke (V11-01)
+  --ff-st-scheduled-bg: #18304A; --ff-st-scheduled-edge: #60A5FA; --ff-st-scheduled-text: #DBEAFE;
+  --ff-st-in_progress-bg: #123D3A; --ff-st-in_progress-edge: #{$ff-mint}; --ff-st-in_progress-text: #CCFBF1;
+  --ff-st-completed-bg: #26323A; --ff-st-completed-edge: #94A3B8; --ff-st-completed-text: #CBD5E1;
+  --ff-st-cancelled-bg: #2A2F33; --ff-st-cancelled-edge: #6B7280; --ff-st-cancelled-text: #D1D5DB;
+  --ff-warn-bg: #FACC15; --ff-warn-text: #1F1A00;
+  --ff-shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 8px 24px rgba(0, 0, 0, .25);
+  --bs-body-bg: var(--ff-bg);
+  --bs-body-color: var(--ff-text);
+  --bs-border-color: var(--ff-border);
+  --bs-secondary-bg: var(--ff-surface-2);
+  --bs-tertiary-bg: var(--ff-surface-2);
+  --bs-emphasis-color: var(--ff-heading);
+}
+
+[data-bs-theme='light'] {
+  --ff-bg: #F1F5F7;
+  --ff-surface: #FFFFFF;
+  --ff-surface-2: #{$ff-offwhite};
+  --ff-surface-3: #EEF4F5;
+  --ff-border: #D9E6E8;
+  --ff-border-strong: #B9CFD3;
+  --ff-text: #{$ff-petrol};
+  --ff-text-muted: #4B6468;
+  --ff-heading: #0B2226;
+  --ff-accent: #{$ff-mint};
+  --ff-accent-hover: #{$ff-mint-light};
+  --ff-on-accent: #0C1F23;
+  --ff-link: #0F5F66;
+  --ff-focus: #0F766E;
+  --ff-grid-line: rgba(16, 43, 48, .08);
+  --ff-grid-line-strong: rgba(16, 43, 48, .16);
+  --ff-off-a: #F4F7F8; --ff-off-b: #EAF0F2;
+  --ff-absence-bg: #FEF3C7; --ff-absence-text: #78350F;
+  --ff-buffer: rgba(15, 118, 110, .08); --ff-buffer-edge: rgba(15, 118, 110, .35);
+  --ff-st-scheduled-bg: #DBEAFE; --ff-st-scheduled-edge: #2563EB; --ff-st-scheduled-text: #1E3A8A;
+  --ff-st-in_progress-bg: #CCFBF1; --ff-st-in_progress-edge: #0F766E; --ff-st-in_progress-text: #134E4A;
+  --ff-st-completed-bg: #E8EDF1; --ff-st-completed-edge: #94A3B8; --ff-st-completed-text: #334155;
+  --ff-st-cancelled-bg: #F1F5F9; --ff-st-cancelled-edge: #94A3B8; --ff-st-cancelled-text: #475569;
+  --ff-warn-bg: #FACC15; --ff-warn-text: #1F1A00;
+  --ff-shadow: 0 1px 2px rgba(16, 43, 48, .06), 0 6px 18px rgba(16, 43, 48, .06);
+  --bs-body-bg: var(--ff-bg);
+  --bs-body-color: var(--ff-text);
+  --bs-border-color: var(--ff-border);
+}

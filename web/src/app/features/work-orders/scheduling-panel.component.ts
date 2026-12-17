@@ -7,6 +7,7 @@ import {
   describeIneligibility,
   formatLocalDateHu,
   formatRangeHu,
+  formatTimeHu,
   formatWeekdayHu,
   localDateOf,
   zonedMs,
@@ -33,7 +34,7 @@ const TIMES = Array.from({ length: ((20 - 6) * 60) / SLOT_STEP_MINUTES + 1 }, (_
   selector: 'ff-scheduling-panel',
   imports: [FormsModule, ...UI],
   template: `
-    <div class="ff-card">
+    <div class="ff-card ff-sched" id="utemezes" tabindex="-1">
       <h2 class="h5">{{ wo().status === 'scheduled' ? 'Átütemezés' : 'Ütemezés' }}</h2>
       <ul class="nav nav-tabs mb-3" role="tablist">
         <li class="nav-item" role="presentation">
@@ -58,39 +59,68 @@ const TIMES = Array.from({ length: ((20 - 6) * 60) / SLOT_STEP_MINUTES + 1 }, (_
           </div>
           <div>
             <label class="form-label small mb-0" for="s-tech">Technikus</label>
-            <select id="s-tech" class="form-select" [(ngModel)]="suggestTech">
-              <option value="">Bármelyik alkalmas</option>
-              @for (t of eligible(); track t.tech.uid) { <option [value]="t.tech.uid">{{ t.tech.displayName }}</option> }
+            <select id="s-tech" class="form-select" (change)="suggestTech.set(selectValue($event))">
+              <option value="" [selected]="!suggestTech()">Bármelyik alkalmas</option>
+              @for (t of eligible(); track t.tech.uid) { <option [value]="t.tech.uid" [selected]="t.tech.uid === suggestTech()">{{ t.tech.displayName }}</option> }
             </select>
           </div>
-          <button type="button" class="btn btn-primary" (click)="suggest()" [disabled]="busy()">Időpontok keresése</button>
+          <button type="button" class="btn btn-ff" (click)="suggest()" [disabled]="busy() || suggestBusy()"><i class="bi bi-search me-1" aria-hidden="true"></i>Időpontok keresése</button>
         </div>
         @if (suggestBusy()) { <ff-loading text="Szabad időpontok keresése…" /> }
         @if (explanation().length) {
           <div class="alert alert-warning" role="status" data-testid="no-slot-explanation">
-            <strong>Nincs megfelelő időpont.</strong>
+            <strong>Nincs megfelelő időpont{{ searchedRange() }}.</strong>
             <ul class="mb-0 mt-1">@for (l of explanation(); track $index) { <li>{{ l }}</li> }</ul>
+          </div>
+          <div class="ff-next-steps" aria-labelledby="ns-title">
+            <h3 id="ns-title" class="ff-section-title mb-2">Következő lépés</h3>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-sm btn-ff" (click)="searchLater()" [disabled]="suggestBusy()">Későbbi napok keresése</button>
+              <button type="button" class="btn btn-sm btn-ff" (click)="tab.set('manual')">Kézi kiosztásra váltok</button>
+            </div>
+            <p class="small ff-muted mt-2 mb-0">Vagy küldj foglalási linket az ügyfélnek, és ő választ a szabad időpontok közül.</p>
           </div>
         }
         @if (slots().length) {
-          <div class="list-group" style="max-height: 360px; overflow:auto">
-            @for (s of slots(); track s.start + s.technicianId) {
-              <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
-                <span><strong>{{ range(s) }}</strong> · {{ s.technicianName }}</span>
-                <button type="button" class="btn btn-sm btn-mint" (click)="book(s.technicianId, s.start)" [disabled]="busy()">Lefoglalom</button>
+          <div class="ff-slot-days" role="group" aria-label="Ajánlott időpontok">
+            @for (g of slotGroups(); track g.date) {
+              <div class="ff-slot-day">
+                <h3 class="ff-slot-day-title"><span class="text-capitalize">{{ g.label }}</span> <span class="ff-muted fw-normal">· {{ g.slots.length }} lehetőség</span></h3>
+                <div class="ff-slot-grid">
+                  @for (s of g.slots; track s.start + s.technicianId) {
+                    <button type="button" class="ff-slot-option" [attr.aria-pressed]="isSelected(s)" (click)="selected.set(s)" [disabled]="busy()">
+                      <span class="ff-slot-time">{{ time(s.start) }}–{{ time(s.end) }}</span>
+                      <span class="ff-slot-tech">{{ s.technicianName }}</span>
+                    </button>
+                  }
+                </div>
               </div>
             }
           </div>
-          <p class="small ff-muted mt-2 mb-0">Több alkalmas technikus esetén a rendszer az aznap legkevésbé terhelt kollégát javasolja, egyezésnél név szerint.</p>
+          @if (selected(); as sel) {
+            <div class="ff-confirm-bar" data-testid="slot-confirm">
+              <div class="ff-confirm-summary">
+                <div class="ff-section-title mb-1">Kiválasztott időpont</div>
+                <div class="fw-semibold">{{ range(sel) }}</div>
+                <div class="small">{{ sel.technicianName }} · {{ wo().snapshot.durationMinutes }} perc munka + {{ wo().snapshot.travelBufferMinutes }} perc utazás</div>
+              </div>
+              <button type="button" class="btn btn-mint ff-touch" (click)="book(sel.technicianId, sel.start)" [disabled]="busy()">
+                @if (busy()) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span> }
+                Időpont megerősítése
+              </button>
+            </div>
+          }
+          <p class="small ff-muted mt-2 mb-0">Az első lehetőség a javaslat: több alkalmas technikus esetén az aznap legkevésbé terhelt kolléga, egyezésnél név szerint. Bármelyik másik időpont kijelölhető.</p>
         }
       } @else {
         <div class="row g-2 align-items-end">
           <div class="col-md-5">
             <label class="form-label small mb-0" for="m-tech">Technikus</label>
-            <select id="m-tech" class="form-select" [(ngModel)]="manualTech">
-              <option value="">Válassz…</option>
+            <!-- A kijelölést a signal tartja: az aszinkron érkező lista újrarajzolása sem állítja vissza „Válassz…”-ra. -->
+            <select id="m-tech" class="form-select" (change)="manualTech.set(selectValue($event))">
+              <option value="" [selected]="!manualTech()">Válassz…</option>
               @for (t of evaluated(); track t.tech.uid) {
-                <option [value]="t.tech.uid" [disabled]="!t.eligible">{{ t.tech.displayName }}{{ t.eligible ? '' : ' – nem választható: ' + t.reason }}</option>
+                <option [value]="t.tech.uid" [disabled]="!t.eligible" [selected]="t.tech.uid === manualTech()">{{ t.tech.displayName }}{{ t.eligible ? '' : ' – nem választható: ' + t.reason }}</option>
               }
             </select>
           </div>
@@ -105,12 +135,12 @@ const TIMES = Array.from({ length: ((20 - 6) * 60) / SLOT_STEP_MINUTES + 1 }, (_
             </select>
           </div>
           <div class="col-md-2">
-            <button type="button" class="btn btn-primary w-100" (click)="manual()" [disabled]="busy() || !manualTech || !manualDate">Kiosztás</button>
+            <button type="button" class="btn btn-mint w-100" (click)="manual()" [disabled]="busy() || !manualTech() || !manualDate">Kiosztás</button>
           </div>
         </div>
-        <ul class="small mt-3 mb-0 list-unstyled" aria-label="Technikusok alkalmassága">
+        <ul class="small mt-3 mb-0 list-unstyled ff-eligibility" aria-label="Technikusok alkalmassága">
           @for (t of evaluated(); track t.tech.uid) {
-            <li [class.text-muted]="!t.eligible">{{ t.eligible ? '✔' : '✖' }} {{ t.tech.displayName }} – {{ t.eligible ? 'illetékes, minden kompetenciával' : t.reason }}</li>
+            <li [class.ff-ineligible]="!t.eligible"><span aria-hidden="true">{{ t.eligible ? '✔' : '✖' }}</span> {{ t.tech.displayName }} – {{ t.eligible ? 'illetékes, minden kompetenciával' : t.reason }}</li>
           }
         </ul>
       }
@@ -136,8 +166,10 @@ export class SchedulingPanelComponent {
   protected readonly explanation = signal<string[]>([]);
   protected fromDate: LocalDate = this.today;
   protected days = 7;
-  protected suggestTech = '';
-  protected manualTech = '';
+  protected readonly suggestTech = signal('');
+  protected readonly manualTech = signal('');
+  protected readonly selected = signal<SuggestedSlotDto | null>(null);
+  private readonly searched = signal<{ from: string; to: string } | null>(null);
   protected manualDate: LocalDate = addDays(this.today, 1);
   protected manualTime = '09:00';
 
@@ -158,19 +190,48 @@ export class SchedulingPanelComponent {
   );
   protected readonly eligible = computed(() => this.evaluated().filter((t) => t.eligible));
 
+  /** Napok szerint csoportosított ajánlatok, a szerver sorrendjében. */
+  protected readonly slotGroups = computed(() => {
+    const map = new Map<LocalDate, SuggestedSlotDto[]>();
+    for (const s of this.slots()) {
+      const d = localDateOf(s.start);
+      map.set(d, [...(map.get(d) ?? []), s]);
+    }
+    return [...map.entries()].map(([date, slots]) => ({ date, slots, label: this.dayLabel(date) }));
+  });
+  protected readonly searchedRange = computed(() => {
+    const r = this.searched();
+    return r ? ` (${formatLocalDateHu(r.from)} – ${formatLocalDateHu(r.to)})` : '';
+  });
+
   range(s: { start: number; end: number }) {
     return formatRangeHu(s.start, s.end);
+  }
+  time(ms: number) {
+    return formatTimeHu(ms);
+  }
+  isSelected(s: SuggestedSlotDto) {
+    const x = this.selected();
+    return !!x && x.start === s.start && x.technicianId === s.technicianId;
+  }
+  selectValue(e: Event) {
+    return (e.target as HTMLSelectElement).value;
   }
 
   async suggest() {
     this.suggestBusy.set(true);
     this.error.set(null);
     this.slots.set([]);
+    this.selected.set(null);
     this.explanation.set([]);
+    this.searched.set(null);
     try {
-      const r = await this.ops.suggestSlots({ workOrderId: this.wo().id, fromDate: this.fromDate, days: this.days, technicianId: this.suggestTech || undefined });
+      const r = await this.ops.suggestSlots({ workOrderId: this.wo().id, fromDate: this.fromDate, days: this.days, technicianId: this.suggestTech() || undefined });
       this.slots.set(r.slots);
+      // Az első ajánlat a javaslat; a többi kijelölhető marad.
+      this.selected.set(r.slots[0] ?? null);
       this.explanation.set(r.slots.length ? [] : r.explanation);
+      this.searched.set({ from: r.fromDate, to: r.toDate });
     } catch (e) {
       this.error.set(errorText(e));
     } finally {
@@ -178,8 +239,15 @@ export class SchedulingPanelComponent {
     }
   }
 
+  /** Üres eredménynél: a következő időszak keresése. */
+  searchLater() {
+    const r = this.searched();
+    this.fromDate = r ? addDays(r.to, 1) : addDays(this.fromDate, this.days);
+    return this.suggest();
+  }
+
   manual() {
-    return this.book(this.manualTech, zonedMs(this.manualDate, this.manualTime));
+    return this.book(this.manualTech(), zonedMs(this.manualDate, this.manualTime));
   }
 
   async book(technicianId: string, start: number) {
@@ -189,6 +257,7 @@ export class SchedulingPanelComponent {
       const r = await this.ops.scheduleVisit({ workOrderId: this.wo().id, technicianId, start });
       this.toast.show(`${r.rescheduled ? 'Átütemezve' : 'Lefoglalva'}: ${formatRangeHu(r.start, r.end)} – ${r.technicianName}`);
       this.slots.set([]);
+      this.selected.set(null);
     } catch (e) {
       this.error.set(errorText(e));
       if (this.slots().length) await this.suggest();

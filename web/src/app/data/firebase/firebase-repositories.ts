@@ -5,7 +5,7 @@ import { compareHu, normalizeSearch } from '@shared';
 import type { Area, Contact, Customer, DomainEvent, Service, Site, Skill, StaffUser, TechnicianProfile, Visit, WorkOrder, WorkOrderStatus } from '@shared';
 import { CatalogRepository, CustomerRepository, StaffRepository, VisitRepository, WorkOrderRepository } from '../../core/ports';
 import { firebase } from './firebase-app';
-import { watchDoc, watchQuery } from './convert';
+import { watchDoc, watchQuery, watchQueryServerFirst } from './convert';
 
 const byName = <T extends { name: string }>(l: T[]) => [...l].sort((a, b) => compareHu(a.name, b.name));
 const clean = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([k, v]) => k !== 'id' && v !== undefined));
@@ -101,7 +101,7 @@ export class FirebaseVisitRepository extends VisitRepository {
   private db = firebase().db;
   inRange(from: Date, to: Date): Observable<Visit[]> {
     const q = query(collection(this.db, 'visits'), where('start', '>=', Timestamp.fromDate(from)), where('start', '<', Timestamp.fromDate(to)), orderBy('start'));
-    return watchQuery<Visit>(q).pipe(map((l) => l.filter((v) => v.status !== 'cancelled')));
+    return watchQueryServerFirst<Visit>(q).pipe(map((l) => l.filter((v) => v.status !== 'cancelled')));
   }
   mine(uid: string, from: Date): Observable<Visit[]> {
     const q = query(collection(this.db, 'visits'), where('technicianId', '==', uid), where('start', '>=', Timestamp.fromDate(from)), orderBy('start'));

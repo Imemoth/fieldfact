@@ -13,14 +13,18 @@ const same = (g: AbstractControl): ValidationErrors | null => (g.get('password')
     <div class="ff-login-bg d-flex align-items-center justify-content-center p-3">
       <div class="ff-route-motif"></div>
       <div class="position-relative w-100" style="max-width: 440px">
-        <h1 class="h3 fw-bold text-center mb-4" style="color: var(--ff-mint)">FieldFact</h1>
-        <div class="ff-card shadow">
-          <h2 class="h5 mb-3">Jelszó beállítása</h2>
+        <div class="text-center mb-4">
+          <h1 class="ff-login-brand mb-1">FieldFact</h1>
+          <p class="ff-login-tagline mb-0">Fiók aktiválása</p>
+        </div>
+        <div class="ff-card ff-auth-card">
+          <h2 class="h5 mb-1">Jelszó beállítása</h2>
+          <p class="small ff-muted mb-3">A meghívó linkjével állítsd be a jelszavad, utána beléphetsz.</p>
           @if (done()) {
             <div class="alert alert-success" role="status">A jelszó beállítva ({{ done() }}). Most már beléphetsz.</div>
-            <a routerLink="/belepes" class="btn btn-primary w-100">Tovább a belépéshez</a>
+            <a routerLink="/belepes" class="btn btn-mint w-100 ff-touch">Tovább a belépéshez</a>
           } @else if (!oobCode) {
-            <div class="alert alert-danger">A link hiányos. Kérj új meghívót az adminisztrátortól.</div>
+            <div class="alert alert-danger" role="alert">A link hiányos. Kérj új meghívót az adminisztrátortól.</div>
           } @else {
             @if (error()) { <div class="alert alert-danger py-2" role="alert">{{ error() }}</div> }
             <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
@@ -34,7 +38,7 @@ const same = (g: AbstractControl): ValidationErrors | null => (g.get('password')
                 <input id="pw2" type="password" class="form-control" formControlName="confirm" autocomplete="new-password" [class.is-invalid]="form.controls.confirm.touched && form.hasError('mismatch')" />
                 <div class="invalid-feedback">A két jelszó nem egyezik.</div>
               </div>
-              <button class="btn btn-primary w-100" [disabled]="busy()">Jelszó mentése</button>
+              <button class="btn btn-mint w-100 ff-touch" [disabled]="busy()">Jelszó mentése</button>
             </form>
           }
         </div>

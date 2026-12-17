@@ -8,21 +8,21 @@ import { CustomerRepository, VisitRepository, WorkOrderRepository } from '../../
 import { ToastService } from '../../core/toast.service';
 import { errorText } from '../../core/errors';
 import { UI } from '../../ui/ui';
+import { PageHeaderComponent } from '../../ui/page-header.component';
 
 @Component({
   selector: 'ff-site-detail-page',
-  imports: [ReactiveFormsModule, RouterLink, ...UI],
+  imports: [ReactiveFormsModule, RouterLink, PageHeaderComponent, ...UI],
   template: `
     <div class="container ff-main">
-      <a routerLink="/objektumok" class="small">‹ Objektumok</a>
-      @if (site() === undefined) { <ff-loading /> }
-      @else if (site() === null) { <ff-empty text="Az objektum nem található." /> }
+      @if (site() === undefined) { <a routerLink="/objektumok" class="ff-back-link">‹ Objektumok</a><ff-loading /> }
+      @else if (site() === null) { <a routerLink="/objektumok" class="ff-back-link">‹ Objektumok</a><ff-empty text="Az objektum nem található." /> }
       @else {
         @let s = site()!;
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-          <h1 class="ff-page-title">{{ s.name }}</h1>
+        <ff-page-header [title]="s.name" backLink="/objektumok" backLabel="Objektumok">
+          <p ffHeaderMeta class="ff-page-desc">{{ s.postalCode }} {{ s.city }}, {{ s.street }} · {{ s.customerName }}</p>
           <a class="btn btn-mint" [routerLink]="['/munkalapok/uj']" [queryParams]="{ customerId: s.customerId, siteId: s.id }">+ Új munkalap ide</a>
-        </div>
+        </ff-page-header>
         <div class="row g-3">
           <div class="col-lg-5">
             <form class="ff-card" [formGroup]="form" (ngSubmit)="save()" novalidate>

@@ -65,12 +65,18 @@ test('Nincs alkalmas technikus: érthető indoklás; kézi kiosztás ütközésn
   await page.getByLabel('Címzett kapcsolattartó *').selectOption({ index: 1 });
   await page.getByLabel('Szolgáltatás *').selectOption({ label: 'Klímaberendezés szervize (90 perc)' });
   await page.getByRole('button', { name: 'Munkalap rögzítése' }).click();
+  // A panel adatai (technikusok, kompetenciák) aszinkron töltődnek: előbb várjuk meg, hogy betöltődjenek,
+  // különben a később érkező lista visszaállíthatja a választást (V1 baseline flake, docs/DELIVERY.md 6.).
   await page.getByRole('tab', { name: 'Kézi kiosztás' }).click();
-  await page.getByLabel('Technikus', { exact: true }).selectOption({ label: 'Kovács Kristóf' });
+  await expect(page.getByRole('list', { name: 'Technikusok alkalmassága' })).toContainText('Kovács Kristóf – illetékes');
+  const techSelect = page.getByLabel('Technikus', { exact: true });
+  await techSelect.selectOption({ label: 'Kovács Kristóf' });
+  await expect(techSelect).toHaveValue(/.+/);
   const [datePart, timePart] = current.split(/\s(?=\d{2}:\d{2}$)/);
   const iso = datePart.replace(/\.\s?/g, '-').replace(/-$/, '');
   await page.getByLabel('Dátum').fill(iso);
   await page.getByLabel('Kezdés').selectOption(timePart);
+  await expect(techSelect).toHaveValue(/.+/);
   await page.getByRole('button', { name: 'Kiosztás' }).click();
   await expect(page.getByRole('alert')).toContainText('Ütközik egy másik kiszállással');
   await page.goto('/munkalapok/wo-minta');

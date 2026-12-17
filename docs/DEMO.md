@@ -27,3 +27,18 @@ A bemutató ugyanazt a történetet követi, amit az `e2e/demo-flow.spec.ts` aut
 - **Jogosultság:** Tóth Tamásként a `localhost:5000/munkalapok/wo-minta` cím nem nyílik meg („Nincs jogosultságod…”).
 - **Lejárt vagy visszavont link:** munkalapon *Link visszavonása*. Utána a régi link ezt írja ki: „Ez a foglalási link már nem érvényes”.
 - **Nincs alkalmas technikus:** Győri objektumra klímaszerviz esetén az ajánlás megindokolja, miért nincs időpont (pl. „Szabó Sándor: hiányzik – Klíma és szellőzés”).
+
+## V1.1 munkaszervezői felület – 5 perc
+
+Részletesen, bizonyítékokkal: `docs/V1.1-REPORT.md` 2. fejezet. Indítás: `npm run demo`, belépés `szervezo@fieldfact-demo.example.test` / `Demo1234!`, asztali ablak (≥ 1366 px).
+
+| Idő | Lépés | Mit mutass meg |
+|---|---|---|
+| 0:00 | Belépés → **Naptár** (mai nap) | Sötét téma, vízszintes idővonal akkor is, ha az OS világos. „Most” vonal, státuszok ikonnal és szöveggel, puffer, munkaidőn kívüli sáv, terheltség |
+| 0:45 | Témamenü → Világos, majd tengelyváltó → Függőleges | Ugyanazok a kártyák, ugyanaz a kijelölés; újratöltés után is megmarad |
+| 1:30 | **Hét**, majd egy nap fejléce | Heti rács terheltséggel; visszalépés a napra |
+| 2:00 | Terület: Pécs → várólista: „Riasztóhiba elhárítása – Pécs, Uránváros” kijelölése, majd **Kiosztás…** | A fejlécekben „Alkalmas”: Nagy Noémi és Tóth Tamás (terület + riasztó kompetencia), „Alkalmas a naptárban: 2 / 2 technikus”; a párbeszédben a nem alkalmasak mellett az ok. Nagy Noémi, következő munkanap, 14:00 → előnézet → **Kiosztás megerősítése** |
+| 3:00 | Egy ütemezett kártya húzása egy másik időpontra | Szellemkép a rácson, előnézet a régi → új időponttal, Mégse → semmi nem változik |
+| 3:45 | Második ablakban ugyanarra az időpontra kiosztás | Az egyik sikerül, a másik: „… A korábbi beosztás változatlan maradt.” + friss ajánlat |
+| 4:20 | Keskeny ablak (390 px) → „Elhelyezés” → koppintás a sávra | Érintéses út ugyanazzal a megerősítéssel |
+| 4:45 | Tab-bal egy kártyára, Enter | Billentyűzettel elérhető részletpanel, látható fókusz |

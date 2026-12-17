@@ -8,14 +8,14 @@ import { CustomerRepository, WorkOrderRepository } from '../../core/ports';
 import { ToastService } from '../../core/toast.service';
 import { errorText } from '../../core/errors';
 import { UI } from '../../ui/ui';
+import { PageHeaderComponent } from '../../ui/page-header.component';
 
 @Component({
   selector: 'ff-customer-detail-page',
-  imports: [ReactiveFormsModule, RouterLink, ...UI],
+  imports: [ReactiveFormsModule, RouterLink, PageHeaderComponent, ...UI],
   template: `
     <div class="container ff-main">
-      <a routerLink="/ugyfelek" class="small">‹ Ügyfelek</a>
-      <h1 class="ff-page-title mb-3">{{ isNew() ? 'Új ügyfél' : (customer()?.name ?? 'Ügyfél') }}</h1>
+      <ff-page-header [title]="isNew() ? 'Új ügyfél' : (customer()?.name ?? 'Ügyfél')" [description]="isNew() ? 'Az ügyfél mentése után objektumot és kapcsolattartót adhatsz hozzá.' : 'Adatlap, objektumok, kapcsolattartók és munkalapok.'" backLink="/ugyfelek" backLabel="Ügyfelek" />
       @if (!isNew() && customer() === undefined) { <ff-loading /> }
       @else if (!isNew() && customer() === null) { <ff-empty text="Az ügyfél nem található." /> }
       @else {

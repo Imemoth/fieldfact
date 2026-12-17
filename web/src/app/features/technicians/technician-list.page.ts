@@ -3,14 +3,14 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { CatalogRepository, StaffRepository } from '../../core/ports';
 import { UI } from '../../ui/ui';
+import { PageHeaderComponent } from '../../ui/page-header.component';
 
 @Component({
   selector: 'ff-technician-list-page',
-  imports: [RouterLink, ...UI],
+  imports: [RouterLink, PageHeaderComponent, ...UI],
   template: `
     <div class="container ff-main">
-      <h1 class="ff-page-title mb-3">Technikusok</h1>
-      <p class="small ff-muted">Új technikust az adminisztrátor hív meg „technikus” szerepkörrel; itt a területeit, kompetenciáit, munkaidejét és távolléteit kezelheted.</p>
+      <ff-page-header title="Technikusok" description="Új technikust az adminisztrátor hív meg „technikus” szerepkörrel; itt a területeit, kompetenciáit, munkaidejét és távolléteit kezelheted." />
       @if (techs() === undefined) { <ff-loading /> }
       @else {
         <div class="table-responsive ff-card p-0">
@@ -22,7 +22,7 @@ import { UI } from '../../ui/ui';
                   <td><a [routerLink]="['/technikusok', t.uid]" class="fw-semibold">{{ t.displayName }}</a></td>
                   <td class="small">{{ names(t.areaIds, areaNames()) }}</td>
                   <td class="small">{{ names(t.skillIds, skillNames()) }}</td>
-                  <td>@if (t.active) { <span class="badge text-bg-success">Aktív</span> } @else { <span class="badge text-bg-secondary">Letiltva</span> }</td>
+                  <td>@if (t.active) { <span class="badge ff-badge-ok">Aktív</span> } @else { <span class="badge ff-badge-off">Letiltva</span> }</td>
                 </tr>
               } @empty { <tr><td colspan="4" class="ff-muted">Nincs technikus.</td></tr> }
             </tbody>

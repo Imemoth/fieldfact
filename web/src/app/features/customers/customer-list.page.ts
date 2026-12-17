@@ -7,18 +7,20 @@ import { matchesSearch, type Customer } from '@shared';
 import { CustomerRepository } from '../../core/ports';
 import { errorText } from '../../core/errors';
 import { UI } from '../../ui/ui';
+import { PageHeaderComponent } from '../../ui/page-header.component';
 
 @Component({
   selector: 'ff-customer-list-page',
-  imports: [FormsModule, RouterLink, ...UI],
+  imports: [FormsModule, RouterLink, PageHeaderComponent, ...UI],
   template: `
     <div class="container ff-main">
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h1 class="ff-page-title">Ügyfelek</h1>
+      <ff-page-header title="Ügyfelek" description="Ügyfelek, objektumaik és kapcsolattartóik.">
         <a routerLink="/ugyfelek/uj" class="btn btn-mint">+ Új ügyfél</a>
+      </ff-page-header>
+      <div class="ff-card ff-filterbar mb-3">
+        <label class="visually-hidden" for="q">Keresés</label>
+        <input id="q" class="form-control" placeholder="Keresés név vagy adószám alapján…" [ngModel]="q()" (ngModelChange)="q.set($event)" />
       </div>
-      <label class="visually-hidden" for="q">Keresés</label>
-      <input id="q" class="form-control mb-3" placeholder="Keresés név vagy adószám alapján…" [ngModel]="q()" (ngModelChange)="q.set($event)" />
       @if (error()) { <ff-error [text]="error()!" /> }
       @else if (list() === undefined) { <ff-loading /> }
       @else if (!filtered().length) { <ff-empty text="Nincs találat."><a routerLink="/ugyfelek/uj" class="btn btn-sm btn-primary">Új ügyfél</a></ff-empty> }

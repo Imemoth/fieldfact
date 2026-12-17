@@ -33,7 +33,7 @@ export async function seedDemo(opts: { quiet?: boolean } = {}) {
   const today = localDateOf(now);
 
   // ---- Beállítások ----
-  const skills = { fire: 'Tűzjelző rendszer', hvac: 'Klíma és szellőzés', cctv: 'Kamerarendszer', access: 'Beléptető rendszer' };
+  const skills = { fire: 'Tűzjelző rendszer', hvac: 'Klíma és szellőzés', cctv: 'Kamerarendszer', access: 'Beléptető rendszer', alarm: 'Riasztórendszer' };
   for (const [id, name] of Object.entries(skills)) await db.collection('skills').doc(id).set({ name });
   const areas = {
     pecs: { name: 'Pécs és környéke', postalCodes: Array.from({ length: 15 }, (_, i) => String(7621 + i)) },
@@ -45,6 +45,9 @@ export async function seedDemo(opts: { quiet?: boolean } = {}) {
     'fire-maintenance': { name: 'Tűzjelző rendszer éves karbantartása', durationMinutes: 60, travelBufferMinutes: 30, requiredSkillIds: ['fire'], active: true },
     'hvac-service': { name: 'Klímaberendezés szervize', durationMinutes: 90, travelBufferMinutes: 30, requiredSkillIds: ['hvac'], active: true },
     'cctv-extension': { name: 'Kamerarendszer bővítése beléptetővel', durationMinutes: 120, travelBufferMinutes: 45, requiredSkillIds: ['cctv', 'access'], active: true },
+    // V1.1 gyors elfogadási próba (PLAN S15)
+    'alarm-fault': { name: 'Riasztóhiba elhárítása', durationMinutes: 60, travelBufferMinutes: 30, requiredSkillIds: ['alarm'], active: true },
+    'alarm-check': { name: 'Riasztó gyorsellenőrzés', durationMinutes: 15, travelBufferMinutes: 15, requiredSkillIds: ['alarm'], active: true },
   };
   for (const [id, s] of Object.entries(services)) await db.collection('services').doc(id).set(s);
 
@@ -60,9 +63,9 @@ export async function seedDemo(opts: { quiet?: boolean } = {}) {
   ];
   for (const s of staff) await createStaff({ ...s, password: PASSWORD });
   const profiles: Record<string, { areaIds: string[]; skillIds: string[] }> = {
-    'u-kovacs': { areaIds: ['budapest'], skillIds: ['fire', 'hvac'] },
-    'u-toth': { areaIds: ['pecs'], skillIds: ['fire', 'hvac'] },
-    'u-nagy': { areaIds: ['pecs'], skillIds: ['cctv', 'access'] },
+    'u-kovacs': { areaIds: ['budapest'], skillIds: ['fire', 'hvac', 'alarm'] },
+    'u-toth': { areaIds: ['pecs'], skillIds: ['fire', 'hvac', 'alarm'] },
+    'u-nagy': { areaIds: ['pecs'], skillIds: ['cctv', 'access', 'alarm'] },
     'u-szabo': { areaIds: ['budapest', 'gyor'], skillIds: ['fire', 'cctv', 'access'] },
   };
   for (const [uid, p] of Object.entries(profiles)) await db.collection('technicians').doc(uid).update(p);
@@ -79,6 +82,7 @@ export async function seedDemo(opts: { quiet?: boolean } = {}) {
     { id: 's-pecs', customerId: 'c-pelda', customerName: 'Példa Üzletlánc Kft.', name: 'Példa Üzletlánc – Pécs, Belváros', postalCode: '7621', city: 'Pécs', street: 'Minta utca 1.', accessNotes: 'Szervizbejárat az udvar felől, a portán kell jelentkezni.' },
     { id: 's-budapest', customerId: 'c-pelda', customerName: 'Példa Üzletlánc Kft.', name: 'Példa Üzletlánc – Budapest, Újlipótváros', postalCode: '1133', city: 'Budapest', street: 'Teszt sugárút 12.', accessNotes: '' },
     { id: 's-gyor', customerId: 'c-pelda', customerName: 'Példa Üzletlánc Kft.', name: 'Példa Üzletlánc – Győr, Pláza', postalCode: '9024', city: 'Győr', street: 'Próba körút 5.', accessNotes: '' },
+    { id: 's-pecs-2', customerId: 'c-pelda', customerName: 'Példa Üzletlánc Kft.', name: 'Példa Üzletlánc – Pécs, Uránváros bevásárlóközpont, földszinti üzlethelyiség', postalCode: '7632', city: 'Pécs', street: 'Kertváros utca 8.', accessNotes: 'A bevásárlóközpont biztonsági szolgálatánál kell jelentkezni.' },
     { id: 's-minta', customerId: 'c-minta', customerName: 'Minta Irodaház Zrt.', name: 'Minta Irodaház – Budapest', postalCode: '1117', city: 'Budapest', street: 'Demo út 3.', accessNotes: 'Mélygarázs, B szint.' },
   ];
   for (const s of sites) {
@@ -140,7 +144,8 @@ export async function seedDemo(opts: { quiet?: boolean } = {}) {
     snapshot: snapshotMinta, previousVisits: [], createdAt: ts(now - 86400_000),
   });
   await db.collection('capacityDays').doc(`u-kovacs_${futDate}`).set({ technicianId: 'u-kovacs', localDate: futDate, bookings: [{ visitId: 'v-minta', start: ts(futStart), end: ts(futEnd), bufferMinutes: 30 }], bookedMinutes: 90 });
-  await db.collection('counters').doc('workOrders').set({ year, next: 3 });
+  const nextNo = await seedV11Day({ year, now, today, ts, sites, contacts, services });
+  await db.collection('counters').doc('workOrders').set({ year, next: nextNo });
   const ev = (workOrderId: string, siteId: string, customerId: string, type: string, message: string, at: number, name = 'Szervező Szilvia', uid = 'u-dispatcher') =>
     db.collection('events').add({ workOrderId, siteId, customerId, type, message, at: ts(at), actor: { type: 'user', uid, name } });
   await ev('wo-history', 's-pecs', 'c-pelda', 'WORK_ORDER_CREATED', `Munkalap létrehozva: FF-${year}-0001`, pastStart - 7 * 86400_000);
@@ -152,5 +157,108 @@ export async function seedDemo(opts: { quiet?: boolean } = {}) {
     console.log('Demóadatok betöltve. Belépés (jelszó mindenkinek: Demo1234!):');
     for (const s of staff) console.log(`  ${s.displayName.padEnd(18)} ${s.roles.join('+').padEnd(22)} ${s.email}`);
   }
-  return { staff, password: PASSWORD };
+  return { staff, password: PASSWORD, nextWorkOrderNo: nextNo };
+}
+
+type SiteRow = { id: string; customerId: string; customerName: string; name: string; postalCode: string; city: string; street: string; accessNotes: string };
+type ContactRow = { id: string; customerId: string; name: string; email: string; phone: string };
+type ServiceRow = { name: string; durationMinutes: number; travelBufferMinutes: number; requiredSkillIds: string[] };
+
+/**
+ * V1.1 (PLAN S15): mai és holnapi kiszállások befejezett, folyamatban lévő és ütemezett állapotban,
+ * egy rövid (15 perces) munka, egy hosszú nevű objektum, és a gyors elfogadási próba pécsi 60 perces
+ * „Riasztóhiba” munkája a várólistán. Tóth Tamás és Nagy Noémi naptára érintetlen marad (V1 tesztek:
+ * Nagy Noémi letiltható, mert nincs jövőbeli kiszállása).
+ * Visszaadja a következő szabad munkalap-sorszámot.
+ */
+async function seedV11Day(ctx: {
+  year: number; now: number; today: string; ts: (ms: number) => Timestamp;
+  sites: SiteRow[]; contacts: ContactRow[]; services: Record<string, ServiceRow>;
+}): Promise<number> {
+  const { year, now, today, ts, sites, contacts, services } = ctx;
+  let no = 3;
+  const site = (id: string) => sites.find((x) => x.id === id)!;
+  const contactFor = (customerId: string) => contacts.find((k) => k.customerId === customerId)!;
+  const snapshot = (siteId: string, serviceId: string, description: string) => {
+    const st = site(siteId);
+    const sv = services[serviceId];
+    const k = contactFor(st.customerId);
+    return {
+      customerName: st.customerName, siteName: st.name, siteAddress: `${st.postalCode} ${st.city}, ${st.street}`, postalCode: st.postalCode, accessNotes: st.accessNotes,
+      serviceName: sv.name, durationMinutes: sv.durationMinutes, travelBufferMinutes: sv.travelBufferMinutes, requiredSkillIds: sv.requiredSkillIds,
+      contactName: k.name, contactEmail: k.email, contactPhone: k.phone, description,
+    };
+  };
+  const capacity = new Map<string, { technicianId: string; localDate: string; bookings: { visitId: string; start: Timestamp; end: Timestamp; bufferMinutes: number }[]; bookedMinutes: number }>();
+  const ev = (workOrderId: string, st: SiteRow, type: string, message: string, at: number, name = 'Szervező Szilvia', uid = 'u-dispatcher') =>
+    db.collection('events').add({ workOrderId, siteId: st.id, customerId: st.customerId, type, message, at: ts(at), actor: { type: 'user', uid, name } });
+
+  const techName: Record<string, string> = { 'u-kovacs': 'Kovács Kristóf', 'u-szabo': 'Szabó Sándor' };
+  // A „mai” kiszállások a valós órához igazodnak, hogy az állapotok hihetők maradjanak:
+  // a befejezett már véget ért, a folyamatban lévő már elkezdődött. A = Kovács folyamatban lévő munkájának kezdete
+  // (az aktuális félóra eleje, 10:00 és 12:30 közé szorítva, hogy minden a 08:00–16:00 munkaidőbe essen pufferrel együtt).
+  // Ha az óra ezt nem engedi (pl. kora reggel), az állapot visszalép (befejezett → folyamatban → ütemezett).
+  const hm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+  const nowMin = Math.floor((now - zonedMs(today, '00:00')) / 60_000);
+  const A = Math.min(12 * 60 + 30, Math.max(10 * 60, Math.floor(nowMin / 30) * 30));
+  // Szabó Sándor 10:30-as, 60 perces munkája rögzített: ezen mérjük az elfogadási geometriát (10:30 + 60 perc = 2 egység).
+  const plan: { key: string; siteId: string; serviceId: string; tech: string; date: string; time: string; state: 'completed' | 'in_progress' | 'scheduled'; desc: string }[] = [
+    { key: 'v11-kovacs-1', siteId: 's-budapest', serviceId: 'fire-maintenance', tech: 'u-kovacs', date: today, time: hm(A - 90), state: 'completed', desc: 'Negyedéves tűzjelző szemle.' },
+    { key: 'v11-kovacs-2', siteId: 's-minta', serviceId: 'alarm-fault', tech: 'u-kovacs', date: today, time: hm(A), state: 'in_progress', desc: 'A riasztóközpont akkumulátorhibát jelez.' },
+    { key: 'v11-kovacs-3', siteId: 's-budapest', serviceId: 'alarm-fault', tech: 'u-kovacs', date: today, time: hm(A + 120), state: 'scheduled', desc: 'Kezelőegység cseréje.' },
+    { key: 'v11-szabo-1', siteId: 's-budapest', serviceId: 'fire-maintenance', tech: 'u-szabo', date: today, time: '10:30', state: 'scheduled', desc: 'Negyedéves tűzjelző szemle.' },
+    { key: 'v11-szabo-2', siteId: 's-gyor', serviceId: 'fire-maintenance', tech: 'u-szabo', date: today, time: '14:00', state: 'scheduled', desc: 'Éves tűzjelző karbantartás.' },
+    { key: 'v11-kovacs-4', siteId: 's-budapest', serviceId: 'alarm-check', tech: 'u-kovacs', date: addDays(today, 1), time: '09:00', state: 'scheduled', desc: 'Rövid ellenőrzés a javítás után (15 perc).' },
+  ];
+  for (const p of plan) {
+    const st0 = zonedMs(p.date, p.time);
+    const en0 = st0 + services[p.serviceId].durationMinutes * 60_000;
+    if (p.state === 'completed' && en0 > now) p.state = st0 <= now ? 'in_progress' : 'scheduled';
+    if (p.state === 'in_progress' && st0 > now) p.state = 'scheduled';
+  }
+  for (const p of plan) {
+    const number = `FF-${year}-${String(no++).padStart(4, '0')}`;
+    const st = site(p.siteId);
+    const snap = snapshot(p.siteId, p.serviceId, p.desc);
+    const start = zonedMs(p.date, p.time);
+    const end = start + snap.durationMinutes * 60_000;
+    const woId = `wo-${p.key}`;
+    const visitId = `v-${p.key}`;
+    const done = p.state === 'completed';
+    await db.collection('workOrders').doc(woId).set({
+      number, status: p.state, customerId: st.customerId, siteId: st.id, serviceId: p.serviceId, contactId: contactFor(st.customerId).id,
+      description: p.desc, snapshot: snap, activeVisitId: done ? null : visitId, activeVisitStart: done ? null : ts(start),
+      activeTechnicianId: done ? null : p.tech, activeTechnicianName: done ? null : techName[p.tech],
+      accessTechnicianIds: [p.tech], startedTechnicianIds: p.state === 'scheduled' ? [] : [p.tech], visitCount: 1, bookingLinkExpiresAt: null,
+      createdAt: ts(now - 2 * 86400_000), createdBy: 'u-dispatcher', createdByName: 'Szervező Szilvia', completedAt: done ? ts(end) : null,
+    });
+    await db.collection('visits').doc(visitId).set({
+      workOrderId: woId, workOrderNumber: number, siteId: st.id, customerId: st.customerId, postalCode: st.postalCode,
+      technicianId: p.tech, technicianName: techName[p.tech], start: ts(start), end: ts(end), travelBufferMinutes: snap.travelBufferMinutes, localDate: p.date,
+      status: p.state, outcome: done ? 'done' : null, startedAt: p.state === 'scheduled' ? null : ts(start), finishedAt: done ? ts(end) : null,
+      workDone: done ? 'Hiba elhárítva, rendszer próbája rendben.' : null, customerNote: null, internalNote: null, followupReason: null,
+      snapshot: snap, previousVisits: [], createdAt: ts(now - 2 * 86400_000),
+    });
+    const capKey = `${p.tech}_${p.date}`;
+    const cap = capacity.get(capKey) ?? { technicianId: p.tech, localDate: p.date, bookings: [], bookedMinutes: 0 };
+    cap.bookings.push({ visitId, start: ts(start), end: ts(end), bufferMinutes: snap.travelBufferMinutes });
+    cap.bookedMinutes += snap.durationMinutes;
+    capacity.set(capKey, cap);
+    await ev(woId, st, 'WORK_ORDER_CREATED', `Munkalap létrehozva: ${number}`, now - 2 * 86400_000);
+    await ev(woId, st, 'VISIT_SCHEDULED', `Kiszállás foglalva (demó), technikus: ${techName[p.tech]}`, now - 2 * 86400_000);
+  }
+  for (const [id, cap] of capacity) await db.collection('capacityDays').doc(id).set(cap);
+
+  // Gyors elfogadási próba: pécsi 60 perces riasztóhiba a várólistán
+  const number = `FF-${year}-${String(no++).padStart(4, '0')}`;
+  const st = site('s-pecs-2');
+  const snap = snapshot('s-pecs-2', 'alarm-fault', 'A riasztó a 3. zónában szabotázsjelzést ad, a központ kijelzője hibát mutat.');
+  await db.collection('workOrders').doc('wo-v11-riaszto').set({
+    number, status: 'unscheduled', customerId: st.customerId, siteId: st.id, serviceId: 'alarm-fault', contactId: contactFor(st.customerId).id,
+    description: snap.description, snapshot: snap, activeVisitId: null, activeVisitStart: null, activeTechnicianId: null, activeTechnicianName: null,
+    accessTechnicianIds: [], startedTechnicianIds: [], visitCount: 0, bookingLinkExpiresAt: null,
+    createdAt: ts(now - 3600_000), createdBy: 'u-dispatcher', createdByName: 'Szervező Szilvia', completedAt: null,
+  });
+  await ev('wo-v11-riaszto', st, 'WORK_ORDER_CREATED', `Munkalap létrehozva: ${number}`, now - 3600_000);
+  return no;
 }

@@ -59,9 +59,33 @@ Követelmény-hozzárendelés: A-01→R-22 · A-02→R-01, R-19, R-23 · A-03→
 | R-24 | ⚠️ | E2E + kézi ellenőrzés képernyőképekkel (asztali + mobil) | E2E képernyőképek (asztali + mobil), audit UX-megjegyzései javítva; valós eszközön nem tesztelt |
 | R-25 | ✅ | kódátnézés a végső auditban | független záró audit: 0 blokkoló; 3 jelentős és a kisebbek közül 6 javítva |
 
-## 4. Aktuális állapot, nyitott hibák, következő lépés
+## 4. V1 záró állapot (2026-12-16)
 
 - **Utolsó ellenőrzött eredmény (2026-12-16):** MK0–MK6 kész. build ✅, lint ✅, egység 36 + 8 ✅, integráció 33/33 ✅, E2E 10/10 ✅, A-05 stabilitás 10/10 ✅, A-01 tiszta telepítés ✅. Részletek: `docs/FINAL-REPORT.md`.
 - **Elfogadási próbák:** A-01…A-08 mind sikeres (automatizáltan).
 - **Nyitott hibák / ismert korlátok:** lásd `docs/FINAL-REPORT.md` 5. fejezet (munkaszüneti napok, levéltörzsben tárolt link, valós eszközös mobilteszt).
 - **Következő konkrét lépés:** felhasználói átnézés; éles Firebase-projekt csak külön engedéllyel.
+
+## 5. V1.1 követelmények (V11-01…V11-09)
+
+Terv: `docs/V1.1-PLAN.md`. Állapot: ⬜ nincs kész · 🟨 folyamatban · ✅ kész és ellenőrizve · ⚠️ részben ellenőrizve.
+
+| ID | Tartalom | Állapot | Ellenőrzés módja | Legutóbbi eredmény |
+|---|---|---|---|---|
+| V11-01 | Napi idővonal, sötét téma, vízszintes tengely: rögzített fejlécek, „most” vonal, időarányos kártya, puffer / távollét / munkaidőn kívüli sáv, státusz ikon + felirat, jelmagyarázat | ✅ | egység (`TimeScale`, modell) + E2E geometria (10:30 + 60 perc = 2 egység) + képernyőkép | `timeline.model.spec`, `v11-dispatch` 1. próba ✅; `naptar-nap-dark-h-1440.png` |
+| V11-02 | Függőleges napi nézet, nézetváltó, állapotmegőrzés váltáskor, heti nézet napra lépéssel | ✅ | E2E: azonos eseményhalmaz, nap–hét–nap visszatérés | `v11-dispatch` ✅ |
+| V11-03 | Világos téma petrol oldalsávval, szemantikus színváltozók, kontraszt | ✅ | E2E 4 téma–irány pár + képernyőképek, axe WCAG AA | `v11-dispatch`, `v11-visual` ✅ (axe: súlyos/kritikus 0, 3 oldal × 2 téma) |
+| V11-04 | Felhasználónkénti, verziózott preferenciák, hibatűrés, visszaállítás, szerepkörhöz illő útvonalak | ✅ | egység (validálás, sérült tároló) + E2E (újratöltés, két felhasználó, kijelentkezés) | `preferences.spec` 7 ✅, `v11-dispatch` ✅ |
+| V11-05 | Összecsukható oldalsáv és várólista, jogosultságszűrt keresés, szűrők hatóköre, sűrűség, saját görgetés | ✅ | E2E + nagyított nézet + fókuszvisszaadás | `v11-dispatch`, `v11-visual` (125/200 %), `v11-regressions` A-01 ✅ |
+| V11-06 | Kiosztás és átütemezés húzással, billentyűzettel, érintéssel; előnézet, megerősítés, hibakezelés | ⚠️ | E2E mindkét tengelyen, hibás esetek (útvonal-hamisítás), A-04/A-05 integráció | `v11-dispatch`, `v11-acceptance`, `v11-regressions` ✅ (A-06 igazolt áthelyezés, betöltési hibaállapot); **valódi iPhone Safari: NOT RUN** – `docs/V1.1-IPHONE-CHECKLIST.md` |
+| V11-07 | Munkalap, időpontajánlás csoportosítva, technikusi mobil (két lezárási ág), ügyfélfoglalás, levélnézet jelölése, egységes felületek | ✅ | E2E + mobil képernyőképek | `v11-screens` 7 ✅, `demo-flow` ✅ |
+| V11-08 | Közös adat és szabály a két naptárhoz, réteghatárok, Angular-minták | ✅ | lint (Firebase-import szabály), kódátnézés, egységtesztek | lint 0, független audit: réteghatár rendben |
+| V11-09 | Terheléses adatkészlet és mérés, 5 képernyőméret, friss telepítés, átadási csomag | ✅ | `seed:load` + `test:perf`, `v11-visual`, `fresh-install-check.sh`, V1.1-REPORT | perf.json (medián: nap 375 ms, hét 315 ms, tengely 47 ms); fresh-install: 6. fejezet |
+
+## 6. Aktuális állapot (V1.1), folytatási pont
+
+- **Ág:** `feat/v1.1-dispatch-ux` (helyi). **Utolsó ellenőrzött kódcommit:** `c9cbd4d`; végső futás 2026-12-17: build 0, lint 0, egység 40 + 28 ✅, integráció 33/33 ✅, E2E 35/35 (0 kihagyott) ✅, A-05 10/10 ✅, terhelés 1/1 ✅. Naplók: `artifacts/v1.1/final/`. Beszámoló: `docs/V1.1-REPORT.md`.
+- **Friss telepítés (A-01):** az utolsó commit után futtatva, eredmény a V1.1 átadási üzenetben és `artifacts/v1.1/final/fresh-install.log`.
+- **Második kör:** A-06 és a naptár betöltési hibaállapota javítva, regressziós próbával (`docs/V1.1-REPORT.md` 6b). Valódi iPhone Safari próba: NOT RUN.
+- **Nyitott hibák / korlátok:** `docs/V1.1-REPORT.md` 7. fejezet (A-08, A-10, A-12, A-14, A-15, valódi iPhone próba).
+- **Következő konkrét lépés:** felhasználói átnézés; publikálás (push, PR, merge) csak külön engedéllyel.

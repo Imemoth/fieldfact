@@ -11,6 +11,7 @@
     "build:web": "npm --prefix web run build",
     "emulators": "firebase emulators:start --project demo-fieldfact",
     "seed": "tsx scripts/seed.ts",
+    "seed:load": "tsx scripts/seed-load.ts",
     "create-admin": "tsx scripts/create-admin.ts",
     "demo": "npm run build && firebase emulators:exec --project demo-fieldfact --ui \"npm run seed && echo FieldFact fut: http://localhost:5000 && node scripts/wait-forever.mjs\"",
     "dev:web": "npm --prefix web start",
@@ -19,9 +20,11 @@
     "test:unit": "vitest run && npm --prefix web test -- --watch=false",
     "test:integration": "npm run build:functions && firebase emulators:exec --project demo-fieldfact --only auth,firestore,functions \"vitest run --config vitest.integration.config.ts\"",
     "test:e2e": "npm run build && firebase emulators:exec --project demo-fieldfact --only auth,firestore,functions,hosting \"playwright test\"",
+    "test:perf": "npm run build && firebase emulators:exec --project demo-fieldfact --only auth,firestore,functions,hosting \"playwright test --config playwright.perf.config.ts\"",
     "test:stability": "npm run build:functions && firebase emulators:exec --project demo-fieldfact --only auth,firestore,functions \"bash scripts/stability-a05.sh 10\""
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@firebase/rules-unit-testing": "^5.0.2",
     "@playwright/test": "^1.66.0",
     "@types/luxon": "^3.7.6",

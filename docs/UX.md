@@ -71,3 +71,25 @@ Nem létező vagy nem engedélyezett útvonal: „Nincs jogosultságod ehhez az 
 ## 6. Mobilnézet
 
 Töréspont: Bootstrap `md` (768 px). Alatta az oldalsáv helyett felső sáv + lenyíló menü; táblázatok kártyalistává alakulnak. A technikus és az ügyfél nézete telefonra optimalizált (375 × 812 tesztnézet); a munkaszervezői naptár asztali elsődleges, mobilon napi lista nézetre vált.
+
+## 7. V1.1 munkaszervezői felület (V11-01…V11-07)
+
+Terv és döntések: `docs/V1.1-PLAN.md`, `docs/DECISIONS.md` D-29…D-45. Képernyőképek: `artifacts/v1.1/screens/`.
+
+**Keret.** Bal oldalon petrol oldalsáv (logó, vállalatnév felirat, Naptár / Munkalapok / Ügyfelek / Objektumok / Technikusok, alul összecsukás, felhasználó, kilépés), felül fejléc (munkaszervezőnek globális kereső: munkalapszám, objektum, ügyfél; témamenü; monogram). 992 px alatt az oldalsáv lenyíló panel háttérréteggel. „Ugrás a tartalomra” link az első Tab-ra.
+
+**Téma és tengely.** Két független kapcsoló. Téma: Sötét (alap) / Világos / Rendszer (élőben követi az operációs rendszert). Tengely: Vízszintes (alap) / Függőleges. Sűrűség: Kompakt / Normál / Részletes (csak a keresztirányú méret változik, az idő arányos marad). Minden választás felhasználónként, verziózva a böngészőben marad; a témamenüben „Megjelenés visszaállítása”. Ha a böngésző nem engedi a tárolást, a választás az adott munkamenetre érvényes, és a menü ezt kiírja.
+
+**Napi idővonal.** Technikusonként sor (vízszintes) vagy oszlop (függőleges), rögzített idő- és névfejléccel. A fejlécben monogram, terheltség („x / y óra” + sáv) és kiválasztott munkánál alkalmasság („Alkalmas” vagy az ok). Ablak: 07–19, a munkaidőkre és kiszállásokra bővítve. 30 perc = 48 px vízszintesen, 36 px függőlegesen; a kártya pontosan időarányos. Halvány sávok: utazási puffer, munkaidőn kívül (sraffozott), távollét (felirattal). „Most” vonal piros címkével csak a mai napon. Kártyán: státusz ikon + időtartam, objektum, státusz szöveg + szolgáltatás, munkalapszám; a státusz szín nélkül is érthető (ikon és szöveg). Szűrésen kívüli helyszín halványítva és sraffozva, nem rejtve.
+
+**Heti nézet.** Technikus × nap rács, napi terheltséggel, „nincs munkaidő” jelöléssel; a napfejléc és a cella gombja a napi nézetre lép, a kártya a munkalapra.
+
+**Várólista.** Jobb oldalon „Ütemezésre vár” darabszámmal, összecsukható; elemenként szolgáltatás, időtartam, objektum, munkalapszám, cím, „Kiosztás…”, „Elhelyezés” és „Munkalap”. 1200 px alatt alapból összecsukva.
+
+**Kiosztás és áthelyezés.** Három egyenértékű út: (1) húzás a várólistáról vagy egy ütemezett kártyáról a sávra (30 perces rácsra illesztett szellemkép, széleken automatikus görgetés); (2) „Kiosztás…” / „Áthelyezés…” párbeszéd billentyűzettel; (3) érintésnél „Elhelyezés” mód, majd koppintás a sávra. Mindhárom ugyanabba a párbeszédbe fut: technikus (nem alkalmasak az okkal), dátum, kezdés, jelenlegi → új beosztás, pufferek, előzetes ellenőrzés. Mentés csak kifejezett megerősítéssel; a döntést a szerver hozza. Megkezdett és lezárt kiszállás nem helyezhető át. A párbeszéd fókuszcsapdás, Escape / Mégse után az eredeti nap és a fókusz visszaáll.
+
+**Hibák a párbeszédben.** Ütközés vagy közben foglalt időpont: „… A korábbi beosztás változatlan maradt.” + friss időpontajánlat. Megváltozott munkalap-állapot (`INVALID_STATE`): a párbeszéd bezárul, értesítő. Bizonytalan hálózati hiba: a kliens újraolvassa a munkalapot, és csak a tényleges állapot alapján jelez sikert vagy hibát.
+
+**Naptár betöltési hiba.** Ha 8 másodpercen belül nem érkezik szerverválasz, vagy a lekérdezés hibát ad, a naptár helyén külön hibaállapot jelenik meg („A naptár nem tölthető be”, magyarázat, „Újra” gomb), nem üres naptár. Az „Újra” ugyanazt a napot vagy hetet kéri le újra; a nézet és a szűrők nem változnak.
+
+**Változatlan áthelyezés.** Ha az áthelyező párbeszédben a technikus és a kezdés megegyezik a jelenlegivel, a megerősítés tiltott („Az új beosztás megegyezik a jelenlegivel”).

@@ -7,17 +7,17 @@ import { WORK_ORDER_STATUS_LABELS, matchesSearch, type WorkOrder, type WorkOrder
 import { WorkOrderRepository } from '../../core/ports';
 import { errorText } from '../../core/errors';
 import { UI } from '../../ui/ui';
+import { PageHeaderComponent } from '../../ui/page-header.component';
 
 @Component({
   selector: 'ff-work-order-list-page',
-  imports: [FormsModule, RouterLink, ...UI],
+  imports: [FormsModule, RouterLink, PageHeaderComponent, ...UI],
   template: `
     <div class="container-fluid ff-main">
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h1 class="ff-page-title">Munkalapok</h1>
+      <ff-page-header title="Munkalapok" description="Minden munkalap állapot szerint szűrhetően; a sorszámra kattintva nyílik az adatlap.">
         <a routerLink="/munkalapok/uj" class="btn btn-mint">+ Új munkalap</a>
-      </div>
-      <div class="ff-card mb-3 d-flex flex-wrap gap-2">
+      </ff-page-header>
+      <div class="ff-card ff-filterbar mb-3 d-flex flex-wrap gap-2">
         <div class="flex-grow-1">
           <label class="visually-hidden" for="q">Keresés</label>
           <input id="q" class="form-control" placeholder="Keresés sorszámra, ügyfélre, objektumra…" [ngModel]="q()" (ngModelChange)="q.set($event)" />
