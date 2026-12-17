@@ -116,7 +116,7 @@ const capKey = (techId: string, date: string) => `${techId}_${date}`;
 export async function seedLoad() {
   if (!USE_EMULATOR) throw new Error('A seed csak emulátorra futtatható.');
   const t0 = Date.now();
-  await seedDemo({ quiet: true }); // törlés + normál demó
+  const base = await seedDemo({ quiet: true }); // törlés + normál demó
   const now = Date.now();
   const today = localDateOf(now);
   const monday = startOfWeek(today);
@@ -229,7 +229,7 @@ export async function seedLoad() {
   }
 
   // ---- Munkalapok + kiszállások ----
-  let woNo = 3; // a seedDemo a 1–2 sorszámot használja
+  let woNo = base.nextWorkOrderNo; // a seedDemo által használt sorszámok után
   const nextNumber = () => `FF-${year}-${String(woNo++).padStart(4, '0')}`;
   const snapshotOf = (site: LoadSite, serviceId: string, description: string) => {
     const c = customers[site.customerIdx];
