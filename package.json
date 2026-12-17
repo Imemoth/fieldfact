@@ -20,6 +20,7 @@
     "test:unit": "vitest run && npm --prefix web test -- --watch=false",
     "test:integration": "npm run build:functions && firebase emulators:exec --project demo-fieldfact --only auth,firestore,functions \"vitest run --config vitest.integration.config.ts\"",
     "test:e2e": "npm run build && firebase emulators:exec --project demo-fieldfact --only auth,firestore,functions,hosting \"playwright test\"",
+    "test:perf": "npm run build && firebase emulators:exec --project demo-fieldfact --only auth,firestore,functions,hosting \"playwright test --config playwright.perf.config.ts\"",
     "test:stability": "npm run build:functions && firebase emulators:exec --project demo-fieldfact --only auth,firestore,functions \"bash scripts/stability-a05.sh 10\""
   },
   "devDependencies": {

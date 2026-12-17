@@ -43,7 +43,7 @@ describe('computeWindow', () => {
     const late = { start: zonedMs('2027-03-01', '19:00'), end: zonedMs('2027-03-01', '20:15') };
     expect(computeWindow('2027-03-01', [hours, early], [late])).toEqual({ startHour: 5, endHour: 21 });
   });
-  it('éjfélen átnyúló távollét a nap végéig', () => {
+  it('éjfélen átnyúló elem (pl. késő esti kiszállás pufferrel) a nap végéig', () => {
     const abs = { start: zonedMs('2027-03-01', '22:00'), end: zonedMs('2027-03-02', '06:00') };
     expect(computeWindow('2027-03-01', [hours], [abs])).toEqual({ startHour: 7, endHour: 24 });
   });

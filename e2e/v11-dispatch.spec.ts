@@ -31,19 +31,19 @@ test('Alapértelmezés világos OS mellett is sötét + vízszintes; 10:30 + 60 
   await expect(page).toHaveURL(/szervezes/);
   await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'dark');
   await expect(page.locator('ff-day-timeline')).toHaveClass(/ff-tl-h/);
-  // seed: Kovács Kristóf ma 10:30–11:30 (folyamatban)
-  let b = await cardBox(page, 'v-v11-kovacs-2');
+  // seed: Szabó Sándor ma 10:30–11:30 (rögzített, 60 perces)
+  let b = await cardBox(page, 'v-v11-szabo-1');
   expect(Math.round(b.width)).toBe(2 * UNIT_H);
-  await expect(page.locator('[data-visit-id="v-v11-kovacs-2"]')).toHaveAttribute('aria-label', /10:30–11:30, Kovács Kristóf, Folyamatban/);
+  await expect(page.locator('[data-visit-id="v-v11-szabo-1"]')).toHaveAttribute('aria-label', /10:30–11:30, Szabó Sándor, /);
   await page.getByRole('button', { name: 'Függőleges' }).click();
   await expect(page.locator('ff-day-timeline')).toHaveClass(/ff-tl-v/);
-  b = await cardBox(page, 'v-v11-kovacs-2');
+  b = await cardBox(page, 'v-v11-szabo-1');
   expect(Math.round(b.height)).toBe(2 * UNIT_V);
   // sűrűség: a keresztirányú méret változik, az időtartam nem
   await page.getByRole('button', { name: 'Sűrűség: Részletes' }).click();
-  expect(Math.round((await cardBox(page, 'v-v11-kovacs-2')).height)).toBe(2 * UNIT_V);
+  expect(Math.round((await cardBox(page, 'v-v11-szabo-1')).height)).toBe(2 * UNIT_V);
   await page.getByRole('button', { name: 'Sűrűség: Kompakt' }).click();
-  expect(Math.round((await cardBox(page, 'v-v11-kovacs-2')).height)).toBe(2 * UNIT_V);
+  expect(Math.round((await cardBox(page, 'v-v11-szabo-1')).height)).toBe(2 * UNIT_V);
   await page.getByRole('button', { name: 'Sűrűség: Normál' }).click();
   // a „most” jelölés csak a mai napon látszik (ha az idő az ablakon belül van)
   const nowCount = await page.getByTestId('now-label').count();
@@ -346,7 +346,14 @@ test('Megkezdett / lezárt kiszállás nem helyezhető át; részletpanel, Escap
   const page = await ctx.newPage();
   await login(page, USERS.dispatcher);
   await openBoard(page, todayIso());
+  // A seed a valós órához igazítja az állapotokat: kora reggel (09:30 előtt) még nincs megkezdett/lezárt mai munka.
+  const ids: string[] = [];
   for (const id of ['v-v11-kovacs-1', 'v-v11-kovacs-2']) {
+    const label = (await page.locator(`[data-visit-id="${id}"]`).getAttribute('aria-label')) ?? '';
+    if (/Befejezve|Folyamatban/.test(label)) ids.push(id);
+  }
+  test.skip(ids.length === 0, 'Nincs megkezdett vagy lezárt mai kiszállás (a seed 09:30 előtt futott) – ellenőrizetlen.');
+  for (const id of ids) {
     const card = page.locator(`[data-visit-id="${id}"]`);
     await expect(card).not.toHaveClass(/movable/);
     await card.click();

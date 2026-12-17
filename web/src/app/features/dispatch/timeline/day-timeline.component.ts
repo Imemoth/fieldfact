@@ -142,10 +142,9 @@ export class DayTimelineComponent {
   readonly scale = computed(() => {
     const d = this.date();
     const techs = this.technicians();
-    const items = [
-      ...this.dayVisits().map((v) => ({ start: +v.start - v.travelBufferMinutes * 60_000, end: +v.end + v.travelBufferMinutes * 60_000 })),
-      ...techs.flatMap((t) => (t.absences ?? []).map((a) => ({ start: +a.start, end: +a.end }))),
-    ];
+    // Az ablakot a munkaidők és a kiszállások (pufferrel) határozzák meg. A távollét nem bővíti: egy egész napos
+    // távollét különben 00:00–24:00-ra nyújtaná a naptárt; a távolléti sávot az ablakra vágva rajzoljuk.
+    const items = this.dayVisits().map((v) => ({ start: +v.start - v.travelBufferMinutes * 60_000, end: +v.end + v.travelBufferMinutes * 60_000 }));
     const w = computeWindow(d, techs.map((t) => t.workingHours), items);
     return new TimeScale(d, w.startHour, w.endHour, this.axis());
   });
@@ -170,7 +169,11 @@ export class DayTimelineComponent {
       const vs = (byTech.get(tech.uid) ?? []).sort((a, b) => +a.start - +b.start);
       const absences = (tech.absences ?? [])
         .filter((a) => +a.end > s.startMs && +a.start < s.endMs)
-        .map((a) => ({ pos: s.pos(+a.start), size: s.size(+a.start, +a.end), reason: a.reason }));
+        .map((a) => {
+          const st = Math.max(+a.start, s.startMs);
+          const en = Math.min(+a.end, s.endMs);
+          return { pos: s.pos(st), size: s.size(st, en), reason: a.reason };
+        });
       const dl = dayLoad(tech.workingHours, (tech.absences ?? []).map((a) => ({ start: +a.start, end: +a.end })), this.date(), vs.map((v) => ({ start: +v.start, end: +v.end, status: v.status })));
       const load = formatLoadHu(dl);
       const loadPct = dl.workMinutes > 0 ? Math.min(100, Math.round((dl.bookedMinutes / dl.workMinutes) * 100)) : 0;

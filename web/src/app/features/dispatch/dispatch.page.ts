@@ -1,7 +1,7 @@
 import { Component, DestroyRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { catchError, of, switchMap, tap } from 'rxjs';
+import { catchError, of, startWith, switchMap, tap } from 'rxjs';
 import {
   VISIT_STATUS_LABELS,
   addDays,
@@ -219,12 +219,14 @@ export class DispatchPage {
     const day = this.state.mode() === 'day';
     const from = day ? this.state.date() : this.weekDates()[0];
     return { from: new Date(startOfLocalDay(from)), to: new Date(startOfLocalDay(addDays(from, day ? 1 : 7))) };
-  });
+  }, { equal: (a, b) => +a.from === +b.from && +a.to === +b.to });
   protected readonly visits = toSignal<Visit[] | undefined>(
     toObservable(this.range).pipe(
       tap(() => this.error.set(null)),
       switchMap((r) =>
         this.visitRepo.inRange(r.from, r.to).pipe(
+          // új időtartománynál ne maradjon a régi tartomány adata a képernyőn (pl. napi adat a heti nézetben)
+          startWith(undefined),
           catchError((e) => {
             this.error.set(errorText(e));
             return of([] as Visit[]);

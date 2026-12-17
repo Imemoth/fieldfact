@@ -194,14 +194,28 @@ async function seedV11Day(ctx: {
     db.collection('events').add({ workOrderId, siteId: st.id, customerId: st.customerId, type, message, at: ts(at), actor: { type: 'user', uid, name } });
 
   const techName: Record<string, string> = { 'u-kovacs': 'Kovács Kristóf', 'u-szabo': 'Szabó Sándor' };
+  // A „mai” kiszállások a valós órához igazodnak, hogy az állapotok hihetők maradjanak:
+  // a befejezett már véget ért, a folyamatban lévő már elkezdődött. A = Kovács folyamatban lévő munkájának kezdete
+  // (az aktuális félóra eleje, 09:30 és 12:30 közé szorítva, hogy minden a 08:00–16:00 munkaidőbe essen pufferrel együtt).
+  // Ha az óra ezt nem engedi (pl. kora reggel), az állapot visszalép (befejezett → folyamatban → ütemezett).
+  const hm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+  const nowMin = Math.floor((now - zonedMs(today, '00:00')) / 60_000);
+  const A = Math.min(12 * 60 + 30, Math.max(9 * 60 + 30, Math.floor(nowMin / 30) * 30));
+  // Szabó Sándor 10:30-as, 60 perces munkája rögzített: ezen mérjük az elfogadási geometriát (10:30 + 60 perc = 2 egység).
   const plan: { key: string; siteId: string; serviceId: string; tech: string; date: string; time: string; state: 'completed' | 'in_progress' | 'scheduled'; desc: string }[] = [
-    { key: 'v11-kovacs-1', siteId: 's-budapest', serviceId: 'fire-maintenance', tech: 'u-kovacs', date: today, time: '08:30', state: 'completed', desc: 'Negyedéves tűzjelző szemle.' },
-    { key: 'v11-kovacs-2', siteId: 's-minta', serviceId: 'alarm-fault', tech: 'u-kovacs', date: today, time: '10:30', state: 'in_progress', desc: 'A riasztóközpont akkumulátorhibát jelez.' },
-    { key: 'v11-kovacs-3', siteId: 's-budapest', serviceId: 'alarm-fault', tech: 'u-kovacs', date: today, time: '13:00', state: 'scheduled', desc: 'Kezelőegység cseréje.' },
-    { key: 'v11-szabo-1', siteId: 's-budapest', serviceId: 'fire-maintenance', tech: 'u-szabo', date: today, time: '09:00', state: 'completed', desc: 'Negyedéves tűzjelző szemle.' },
+    { key: 'v11-kovacs-1', siteId: 's-budapest', serviceId: 'alarm-check', tech: 'u-kovacs', date: today, time: hm(A - 60), state: 'completed', desc: 'Negyedéves riasztó-ellenőrzés.' },
+    { key: 'v11-kovacs-2', siteId: 's-minta', serviceId: 'alarm-fault', tech: 'u-kovacs', date: today, time: hm(A), state: 'in_progress', desc: 'A riasztóközpont akkumulátorhibát jelez.' },
+    { key: 'v11-kovacs-3', siteId: 's-budapest', serviceId: 'alarm-fault', tech: 'u-kovacs', date: today, time: hm(A + 120), state: 'scheduled', desc: 'Kezelőegység cseréje.' },
+    { key: 'v11-szabo-1', siteId: 's-budapest', serviceId: 'fire-maintenance', tech: 'u-szabo', date: today, time: '10:30', state: 'scheduled', desc: 'Negyedéves tűzjelző szemle.' },
     { key: 'v11-szabo-2', siteId: 's-gyor', serviceId: 'fire-maintenance', tech: 'u-szabo', date: today, time: '14:00', state: 'scheduled', desc: 'Éves tűzjelző karbantartás.' },
     { key: 'v11-kovacs-4', siteId: 's-budapest', serviceId: 'alarm-check', tech: 'u-kovacs', date: addDays(today, 1), time: '09:00', state: 'scheduled', desc: 'Rövid ellenőrzés a javítás után (15 perc).' },
   ];
+  for (const p of plan) {
+    const st0 = zonedMs(p.date, p.time);
+    const en0 = st0 + services[p.serviceId].durationMinutes * 60_000;
+    if (p.state === 'completed' && en0 > now) p.state = st0 <= now ? 'in_progress' : 'scheduled';
+    if (p.state === 'in_progress' && st0 > now) p.state = 'scheduled';
+  }
   for (const p of plan) {
     const number = `FF-${year}-${String(no++).padStart(4, '0')}`;
     const st = site(p.siteId);

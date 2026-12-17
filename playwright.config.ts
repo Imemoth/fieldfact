@@ -9,6 +9,7 @@ const executablePath = process.env.CHROME_PATH || undefined;
 
 export default defineConfig({
   testDir: 'e2e',
+  testIgnore: ['perf/**'], // terhelési mérés külön: npm run test:perf
   timeout: 120_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
