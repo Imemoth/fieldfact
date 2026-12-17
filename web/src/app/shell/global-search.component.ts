@@ -75,6 +75,10 @@ export class GlobalSearchComponent implements OnDestroy {
 
   onFocus() {
     this.open.set(true);
+    this.ensureData();
+  }
+  /** Adatok feliratkozása, ha még (vagy bezárás után újra) nincs; a fókusz a mezőben maradhat bezáráskor is. */
+  private ensureData() {
     if (!this.sub) {
       this.sub = combineLatest([this.woRepo.workOrders(), this.customers.sites(), this.customers.customers()]).subscribe({
         next: ([wos, sites, customers]) => this.data.set({ wos, sites, customers }),
@@ -86,6 +90,7 @@ export class GlobalSearchComponent implements OnDestroy {
     this.q.set((e.target as HTMLInputElement).value);
     this.active.set(0);
     this.open.set(true);
+    this.ensureData();
   }
   onKey(e: KeyboardEvent) {
     const n = this.hits().length;

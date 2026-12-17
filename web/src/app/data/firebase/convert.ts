@@ -44,11 +44,13 @@ export function watchQueryServerFirst<T>(q: Query, idField: string = 'id', cache
       q,
       { includeMetadataChanges: true },
       (s) => {
-        const data = listData<T>(s, idField);
         if (!synced && s.metadata.fromCache) {
-          last = data;
+          last = listData<T>(s, idField);
           return;
         }
+        const data = listData<T>(s, idField);
+        // szinkron után csak tényleges dokumentumváltozásra adunk ki új listát (a puszta metaadat-változás nem rajzol újra)
+        if (synced && s.docChanges().length === 0) return;
         synced = true;
         sub.next(data);
       },

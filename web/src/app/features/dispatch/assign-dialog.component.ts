@@ -62,7 +62,7 @@ const UNCERTAIN = new Set(['UNAVAILABLE', 'INTERNAL', 'DEADLINE_EXCEEDED']);
   host: { '(document:keydown.escape)': 'cancel()' },
   template: `
     <div class="ff-modal-backdrop" aria-hidden="true" (click)="cancel()"></div>
-    <div class="ff-modal" role="dialog" aria-modal="true" aria-labelledby="assign-title" aria-describedby="assign-preview">
+    <div class="ff-modal" role="dialog" aria-modal="true" aria-labelledby="assign-title" aria-describedby="assign-preview" (keydown.tab)="trapTab($event)" (keydown.shift.tab)="trapTab($event)">
       <div class="ff-modal-head">
         <h2 id="assign-title" class="h5 mb-0">{{ req().current ? 'Kiszállás áthelyezése' : 'Munka kiosztása' }}</h2>
         <button type="button" class="btn-close" aria-label="Bezárás (Mégse)" (click)="cancel()" [disabled]="busy()"></button>
@@ -102,6 +102,9 @@ const UNCERTAIN = new Set(['UNAVAILABLE', 'INTERNAL', 'DEADLINE_EXCEEDED']);
             <strong data-testid="preview-target">{{ techName() || '—' }} · {{ dayLabel(startMs()) }} {{ hm(startMs()) }}–{{ hm(endMs()) }}</strong></div>
         </div>
         <div class="small ff-muted mt-1">Utazási puffer: {{ hm(startMs() - bufMs()) }}–{{ hm(startMs()) }} és {{ hm(endMs()) }}–{{ hm(endMs() + bufMs()) }}</div>
+        @if (loading()) {
+          <div class="ff-preview-status" data-testid="preview-status" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> A nap foglalásainak betöltése…</div>
+        }
         @if (preview(); as p) {
           @if (p.ok) {
             <div class="ff-preview-status ok" data-testid="preview-status"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Az előzetes ellenőrzés szerint szabad és alkalmas. A végső döntést mentéskor a szerver hozza.</div>
@@ -147,6 +150,8 @@ export class AssignDialogComponent {
   skillNames = input<Record<string, string>>({});
   /** A naptár által betöltött (szűretlen) kiszállások – az előnézet ezekből számol. */
   visits = input.required<Visit[]>();
+  /** Igaz, amíg a naptár a (párbeszédben választott) nap kiszállásait tölti: addig nincs előnézet és megerősítés. */
+  loading = input(false);
   date = input.required<LocalDate>();
   now = input<number>(Date.now());
 
@@ -198,9 +203,29 @@ export class AssignDialogComponent {
 
   protected readonly preview = computed(() => {
     const t = this.technicians().find((x) => x.uid === this.techId());
-    if (!t) return null;
+    if (!t || this.loading()) return null;
     return checkAssignment(toSched(t), this.job(), this.areas(), this.startMs(), this.bookings(), { now: this.now(), excludeVisitId: this.req().current?.visitId }, this.skillNames());
   });
+
+  /** Fókuszcsapda: Tab / Shift+Tab a párbeszéden belül körbe jár (aria-modal). */
+  protected trapTab(e: Event) {
+    const ev = e as KeyboardEvent;
+    const modal = ev.currentTarget as HTMLElement;
+    const items = Array.from(modal.querySelectorAll<HTMLElement>('button, select, input, a[href], [tabindex]:not([tabindex="-1"])')).filter(
+      (el) => !(el as HTMLButtonElement).disabled && el.offsetParent !== null,
+    );
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement as HTMLElement | null;
+    if (ev.shiftKey && (active === first || !modal.contains(active))) {
+      last.focus();
+      ev.preventDefault();
+    } else if (!ev.shiftKey && (active === last || !modal.contains(active))) {
+      first.focus();
+      ev.preventDefault();
+    }
+  }
 
   protected hm = (ms: number) => formatTimeHu(ms);
   protected dayLabel = (ms: number) => {

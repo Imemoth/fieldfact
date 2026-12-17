@@ -14,7 +14,7 @@ const OPTIONS: { value: ThemeChoice; label: string; icon: string }[] = [
   selector: 'ff-theme-menu',
   host: { class: 'position-relative', '(document:click)': 'onDocClick($event)', '(keydown.escape)': 'close(true)' },
   template: `
-    <button #trigger type="button" class="ff-icon-btn" (click)="open.set(!open())" [attr.aria-expanded]="open()" aria-haspopup="menu" aria-controls="ff-theme-menu" data-testid="theme-menu">
+    <button #trigger type="button" class="ff-icon-btn" (click)="toggle()" [attr.aria-expanded]="open()" aria-haspopup="menu" aria-controls="ff-theme-menu" data-testid="theme-menu">
       <i class="bi {{ current().icon }}" aria-hidden="true"></i><span class="ff-label">Téma: {{ current().label }}</span>
       <span class="visually-hidden d-lg-none">Téma: {{ current().label }}</span>
     </button>
@@ -42,6 +42,12 @@ export class ThemeMenuComponent {
   protected readonly open = signal(false);
   protected readonly current = computed(() => OPTIONS.find((o) => o.value === this.prefs.prefs().theme) ?? OPTIONS[0]);
 
+  toggle() {
+    this.open.set(!this.open());
+    // nyitáskor a fókusz a kiválasztott elemre kerül (menü-minta), Escape / választás után vissza a gombra
+    if (this.open())
+      setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"], [role^="menuitem"]')?.focus());
+  }
   choose(t: ThemeChoice) {
     this.prefs.update({ theme: t });
     this.close(true);

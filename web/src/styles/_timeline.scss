@@ -47,6 +47,9 @@
 .ff-tl-ev.selected { outline: 2px solid var(--ff-accent); outline-offset: 1px; z-index: 2; }
 .ff-tl-ev:focus-visible { outline: 3px solid var(--ff-focus); outline-offset: 1px; z-index: 3; }
 .ff-tl-ev-head { display: flex; align-items: center; gap: .3rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+// keskeny (pl. 60 perces vízszintes) kártyán a záró időpont új sorba törik, így az időtartam teljes marad
+.ff-tl-ev-time { display: inline-flex; flex-wrap: wrap; column-gap: 0; min-width: 0; }
+.ff-tl-ev-time > span { white-space: nowrap; }
 .ff-tl-ev-status { font-weight: 600; }
 .ff-tl-ev-no { opacity: .7; font-size: .7rem; font-variant-numeric: tabular-nums; }
 .ff-tl-ev-title { font-weight: 600; }

@@ -171,7 +171,7 @@ type DragPayload = { kind: 'job'; job: WorkOrder } | { kind: 'visit'; visit: Vis
     </div>
 
     @if (dialog(); as d) {
-      <ff-assign-dialog [req]="d" [technicians]="technicians()" [areas]="areas()" [skillNames]="skillNames()" [visits]="visits() ?? []" [date]="state.date()" [now]="now()"
+      <ff-assign-dialog [req]="d" [technicians]="technicians()" [areas]="areas()" [skillNames]="skillNames()" [visits]="visits() ?? []" [loading]="visits() === undefined" [date]="state.date()" [now]="now()"
                         (dateChange)="onDate($event)" (closed)="closeDialog($event)" />
     }
   `,
@@ -395,10 +395,12 @@ export class DispatchPage {
   openAssign(job: WorkOrder, el: HTMLElement | null, hit?: Hit) {
     this.returnFocus = el ?? this.returnFocus;
     this.placing.set(null);
+    this.dateAtOpen = this.state.date();
     this.dialog.set({ workOrderId: job.id, workOrderNumber: job.number, snapshot: job.snapshot, technicianId: hit?.techId, start: hit?.start });
   }
   openMove(v: Visit, el: HTMLElement | null, hit?: Hit) {
     if (el) this.returnFocus = el;
+    this.dateAtOpen = this.state.date();
     this.dialog.set({
       workOrderId: v.workOrderId,
       workOrderNumber: v.workOrderNumber,
@@ -408,8 +410,12 @@ export class DispatchPage {
       start: hit?.start,
     });
   }
+  /** A párbeszéd dátumválasztója a naptár napját is lépteti (hogy a foglalások betöltődjenek); Mégse esetén visszaáll. */
+  private dateAtOpen: LocalDate | null = null;
   closeDialog(result: 'saved' | 'cancel' | 'invalid') {
     this.dialog.set(null);
+    if (result !== 'saved' && this.dateAtOpen && this.state.date() !== this.dateAtOpen) this.state.date.set(this.dateAtOpen);
+    this.dateAtOpen = null;
     if (result === 'saved') this.state.selection.set(null);
     this.restoreFocus();
   }

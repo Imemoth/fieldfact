@@ -88,7 +88,7 @@ const STATUS_ICON: Record<string, string> = {
                           [style]="place(e.pos, e.size)" [attr.data-visit-id]="e.v.id" [attr.aria-label]="e.aria" [title]="e.aria"
                           (click)="$event.stopPropagation(); selectVisit.emit({ visit: e.v, el: $any($event.currentTarget) })"
                           (pointerdown)="onEvPointerDown($event, e.v, e.movable)">
-                    <span class="ff-tl-ev-head"><i class="bi {{ e.icon }}" aria-hidden="true"></i><span class="ff-tl-ev-time">{{ e.time }}</span></span>
+                    <span class="ff-tl-ev-head"><i class="bi {{ e.icon }}" aria-hidden="true"></i><span class="ff-tl-ev-time"><span>{{ e.timeFrom }}–</span><span>{{ e.timeTo }}</span></span></span>
                     <span class="ff-tl-ev-title text-truncate">{{ e.v.snapshot.siteName }}</span>
                     <span class="ff-tl-ev-sub text-truncate"><span class="ff-tl-ev-status">{{ e.statusLabel }}</span> · {{ e.v.snapshot.serviceName }}</span>
                     <span class="ff-tl-ev-no text-truncate">{{ e.v.workOrderNumber }}</span>
@@ -199,6 +199,8 @@ export class DayTimelineComponent {
             sz: sizeClass(dur),
             dim,
             time,
+            timeFrom: formatTimeHu(v.start),
+            timeTo: formatTimeHu(v.end),
             statusLabel,
             icon: STATUS_ICON[v.status] ?? 'bi-circle',
             movable: v.status === 'scheduled' && +v.start > now,
