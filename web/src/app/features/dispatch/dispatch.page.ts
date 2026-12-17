@@ -113,7 +113,10 @@ type DragPayload = { kind: 'job'; job: WorkOrder } | { kind: 'visit'; visit: Vis
         }
 
         @if (error()) {
-          <ff-error [text]="error()!" />
+          <div class="ff-board-error" data-testid="board-error">
+            <h3 class="h6 mb-2"><i class="bi bi-cloud-slash me-1" aria-hidden="true"></i>A naptár nem tölthető be</h3>
+            <ff-error [text]="error()! + ' A kiszállások most nem láthatók – ez nem üres naptár.'" [retryable]="true" (retry)="retryLoad()" />
+          </div>
         } @else if (visits() === undefined) {
           <ff-loading text="Naptár betöltése…" />
         } @else if (state.mode() === 'day') {
@@ -220,10 +223,16 @@ export class DispatchPage {
     const from = day ? this.state.date() : this.weekDates()[0];
     return { from: new Date(startOfLocalDay(from)), to: new Date(startOfLocalDay(addDays(from, day ? 1 : 7))) };
   }, { equal: (a, b) => +a.from === +b.from && +a.to === +b.to });
+  /** Újrapróbálás: ugyanarra a tartományra (nap/hét, dátum) új lekérdezés; a szűrők a közös állapotban maradnak. */
+  private readonly reloadTick = signal(0);
+  retryLoad() {
+    this.reloadTick.update((n) => n + 1);
+  }
+  private readonly rangeWithTick = computed(() => ({ r: this.range(), tick: this.reloadTick() }));
   protected readonly visits = toSignal<Visit[] | undefined>(
-    toObservable(this.range).pipe(
+    toObservable(this.rangeWithTick).pipe(
       tap(() => this.error.set(null)),
-      switchMap((r) =>
+      switchMap(({ r }) =>
         this.visitRepo.inRange(r.from, r.to).pipe(
           // új időtartománynál ne maradjon a régi tartomány adata a képernyőn (pl. napi adat a heti nézetben)
           startWith(undefined),

@@ -327,14 +327,52 @@ test('Hibaágak: ütközés után a régi beosztás marad + friss ajánlat; érv
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: 'a mentés a szerveren megtörtént' })).toBeVisible();
   await page.unroute('**/scheduleVisit');
-  await expect(page.getByRole('button', { name: new RegExp(`${wo.number}, .*11:00–12:00, Nagy Noémi`) })).toBeVisible();
+  const card = page.getByRole('button', { name: new RegExp(`${wo.number}, .*11:00–12:00, Nagy Noémi`) });
+  await expect(card).toBeVisible();
+
+  // 4b) A-06: bizonytalan ÁTHELYEZÉS, a kérés nem ért célba → nincs siker, a beosztás 11:00 marad
+  const openMove = async () => {
+    await card.click();
+    await page.getByTestId('visit-detail').getByRole('button', { name: 'Áthelyezés…' }).click();
+    await expect(dialog).toBeVisible();
+  };
+  await openMove();
+  // azonos beosztás: nincs mit menteni, a megerősítés tiltva
+  await expect(dialog.getByTestId('preview-unchanged')).toBeVisible();
+  await expect(dialog.getByTestId('assign-confirm')).toBeDisabled();
+  await dialog.getByLabel('Kezdés').selectOption('14:00');
+  await expect(dialog.getByTestId('preview-status')).toContainText('szabad és alkalmas');
+  const successToasts = page.getByRole('status').filter({ hasText: 'a mentés a szerveren megtörtént' });
+  const toastsBefore = await successToasts.count();
+  await page.route('**/scheduleVisit', (route) => route.abort('failed'));
+  await dialog.getByTestId('assign-confirm').click();
+  await expect(dialog.getByTestId('assign-error')).toContainText('Ellenőriztük: az áthelyezés nem történt meg, a korábbi beosztás érvényes.');
+  expect(await successToasts.count()).toBeLessThanOrEqual(toastsBefore); // új sikerüzenet nem jelent meg
+  await page.unroute('**/scheduleVisit');
+  await dialog.getByRole('button', { name: 'Mégse', exact: true }).click();
+  await expect(card).toBeVisible(); // továbbra is 11:00–12:00
+  await expect(page.getByRole('button', { name: new RegExp(`${wo.number}, .*14:00–15:00`) })).toHaveCount(0);
+
+  // 4c) A-06: bizonytalan áthelyezés, a szerver végrehajtotta → az igazolt új állapot alapján siker
+  await openMove();
+  await dialog.getByLabel('Kezdés').selectOption('14:00');
+  await expect(dialog.getByTestId('preview-status')).toContainText('szabad és alkalmas');
+  await page.route('**/scheduleVisit', async (route) => {
+    await route.fetch();
+    await route.abort('failed');
+  });
+  await dialog.getByTestId('assign-confirm').click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'a mentés a szerveren megtörtént' }).last()).toBeVisible();
+  await page.unroute('**/scheduleVisit');
+  await expect(page.getByRole('button', { name: new RegExp(`${wo.number}, .*14:00–15:00, Nagy Noémi`) })).toBeVisible();
 
   // 5) Valódi ütközés: másik munka ugyanarra az időre → az előnézet jelzi, a megerősítés tiltva
   const wo2 = await createWorkOrder(page, 's-pecs', 'Riasztóhiba elhárítása (60 perc)');
   await openBoard(page, day);
   await page.locator(`[data-job-id="${wo2.id}"]`).getByRole('button', { name: 'Kiosztás…' }).click();
   await dialog.getByLabel('Technikus').selectOption({ label: 'Nagy Noémi' });
-  await dialog.getByLabel('Kezdés').selectOption('11:30');
+  await dialog.getByLabel('Kezdés').selectOption('14:30');
   await expect(dialog.getByTestId('preview-status')).toContainText(/Ütközik/);
   await expect(dialog.getByTestId('assign-confirm')).toBeDisabled();
   await dialog.getByRole('button', { name: 'Mégse', exact: true }).click();

@@ -28,30 +28,25 @@ export function watchQuery<T>(q: Query, idField: string = 'id'): Observable<T[]>
 /**
  * Mint a `watchQuery`, de az ELSŐ eredményt csak a szervertől fogadja el: a helyi gyorsítótár egy új időtartományra
  * gyakran csak részhalmazt ad (pl. napiról hetire váltáskor csak a mai nap kiszállásait), ami hiányos naptárt mutatna.
- * Ha `cacheFallbackMs` alatt nem jön szerverválasz (pl. kapcsolat nélkül), a gyorsítótár tartalma jelenik meg.
+ * Ha `timeoutMs` alatt nem jön szerverválasz (pl. nincs kapcsolat), `unavailable` hibával zárul, így a felület
+ * hibaállapotot mutat Újra gombbal, és nem egy esetleg üres vagy hiányos gyorsítótár-tartalmat.
  */
-export function watchQueryServerFirst<T>(q: Query, idField: string = 'id', cacheFallbackMs = 8000): Observable<T[]> {
+export function watchQueryServerFirst<T>(q: Query, idField: string = 'id', timeoutMs = 8000): Observable<T[]> {
   return new Observable<T[]>((sub) => {
     let synced = false;
-    let last: T[] | null = null;
     const timer = setTimeout(() => {
-      if (!synced && last) {
-        synced = true;
-        sub.next(last);
-      }
-    }, cacheFallbackMs);
+      if (!synced) sub.error({ code: 'unavailable', message: 'Nem érkezett válasz a szervertől.' });
+    }, timeoutMs);
     const unsub = onSnapshot(
       q,
       { includeMetadataChanges: true },
       (s) => {
-        if (!synced && s.metadata.fromCache) {
-          last = listData<T>(s, idField);
-          return;
-        }
+        if (!synced && s.metadata.fromCache) return;
         const data = listData<T>(s, idField);
         // szinkron után csak tényleges dokumentumváltozásra adunk ki új listát (a puszta metaadat-változás nem rajzol újra)
         if (synced && s.docChanges().length === 0) return;
         synced = true;
+        clearTimeout(timer);
         sub.next(data);
       },
       (e) => sub.error(e),

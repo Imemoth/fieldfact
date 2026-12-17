@@ -71,3 +71,42 @@ test('A-04 60 perces vízszintes kártyán a teljes időtartam (kezdés és vég
   await expect(card.locator('.ff-tl-ev-time')).toHaveText('10:30–11:30');
   await ctx.close();
 });
+
+/**
+ * Naptár betöltési hiba: valódi hálózati kiesés (a böngészőkörnyezet offline). A naptár az első eredményt csak a
+ * szervertől fogadja el, 8 s után hibaállapotot mutat; kapcsolat után az Újra ugyanazt a hetet és szűrőt tölti be.
+ */
+test('Naptár betöltési hiba: külön hibaállapot (nem üres naptár); Újra után ugyanaz a hét és területszűrő', async ({ browser }) => {
+  const ctx = await newContext(browser);
+  const page = await ctx.newPage();
+  try {
+    await login(page, USERS.dispatcher);
+    await openBoard(page, todayIso());
+    await page.getByLabel('Terület', { exact: true }).selectOption({ label: 'Pécs és környéke' });
+    await page.getByRole('button', { name: 'Hét', exact: true }).click();
+    await expect(page.locator('ff-week-view')).toBeVisible();
+    const title = page.locator('#board-title');
+    await ctx.setOffline(true);
+    await page.getByRole('button', { name: 'Következő hét' }).click();
+    const weekTitle = await title.innerText();
+    const err = page.getByTestId('board-error');
+    await expect(err).toBeVisible({ timeout: 20_000 });
+    await expect(err).toContainText('A naptár nem tölthető be');
+    await expect(err).toContainText('ez nem üres naptár');
+    await expect(page.locator('ff-week-view, ff-day-timeline')).toHaveCount(0);
+    await page.screenshot({ path: 'artifacts/v1.1/screens/naptar-betoltesi-hiba-1440.png' });
+
+    await ctx.setOffline(false);
+    await expect(async () => {
+      if (await err.isVisible()) await err.getByRole('button', { name: 'Újra' }).click();
+      await expect(page.locator('ff-week-view')).toBeVisible({ timeout: 10_000 });
+    }).toPass({ timeout: 60_000 });
+    await expect(err).toHaveCount(0);
+    await expect(title).toHaveText(weekTitle); // ugyanaz a hét
+    await expect(page.getByRole('button', { name: 'Hét', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByLabel('Terület', { exact: true }).locator('option:checked')).toHaveText('Pécs és környéke');
+    await expect(page.getByTestId('filter-scope')).toContainText('Pécs és környéke');
+  } finally {
+    await ctx.close();
+  }
+});

@@ -105,7 +105,9 @@ const UNCERTAIN = new Set(['UNAVAILABLE', 'INTERNAL', 'DEADLINE_EXCEEDED']);
         @if (loading()) {
           <div class="ff-preview-status" data-testid="preview-status" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> A nap foglalásainak betöltése…</div>
         }
-        @if (preview(); as p) {
+        @if (unchanged()) {
+          <div class="ff-preview-status" data-testid="preview-unchanged" role="status"><i class="bi bi-info-circle" aria-hidden="true"></i> Az új beosztás megegyezik a jelenlegivel – válassz másik technikust vagy időpontot.</div>
+        } @else if (preview(); as p) {
           @if (p.ok) {
             <div class="ff-preview-status ok" data-testid="preview-status"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Az előzetes ellenőrzés szerint szabad és alkalmas. A végső döntést mentéskor a szerver hozza.</div>
           } @else {
@@ -131,7 +133,7 @@ const UNCERTAIN = new Set(['UNAVAILABLE', 'INTERNAL', 'DEADLINE_EXCEEDED']);
 
       <div class="ff-modal-actions">
         <button type="button" class="btn btn-ff" (click)="cancel()" [disabled]="busy()">Mégse</button>
-        <button type="button" class="btn btn-mint" (click)="confirm()" [disabled]="busy() || !techId() || !preview()?.ok" data-testid="assign-confirm">
+        <button type="button" class="btn btn-mint" (click)="confirm()" [disabled]="busy() || !techId() || unchanged() || !preview()?.ok" data-testid="assign-confirm">
           @if (busy()) { <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Mentés… } @else { {{ req().current ? 'Áthelyezés megerősítése' : 'Kiosztás megerősítése' }} }
         </button>
       </div>
@@ -249,8 +251,14 @@ export class AssignDialogComponent {
     this.closed.emit('cancel');
   }
 
+  /** Áthelyezésnél a kért beosztás azonos a jelenlegivel: nincs mit menteni (és utólag sem igazolható „siker”). */
+  protected readonly unchanged = computed(() => {
+    const c = this.req().current;
+    return !!c && c.technicianId === this.techId() && c.start === this.startMs();
+  });
+
   async confirm() {
-    if (this.busy() || !this.techId()) return; // dupla beküldés ellen
+    if (this.busy() || !this.techId() || this.unchanged()) return; // dupla beküldés és üres módosítás ellen
     const r = this.req();
     const technicianId = this.techId();
     const start = this.startMs();
@@ -271,12 +279,18 @@ export class AssignDialogComponent {
         this.closed.emit('invalid');
       } else if (UNCERTAIN.has(err.code ?? '')) {
         // Bizonytalan eredmény: a tényleges állapot ellenőrzése, nem vak újrapróbálás (S9).
-        const ok = await this.verify(r.workOrderId, technicianId, start);
+        // Siker csak akkor, ha a szerver állapota a KÉRT módosítást mutatja; mivel a kért beosztás eltér a
+        // kiindulótól (`unchanged` tiltja az azonosat), az egyezés a változás megtörténtét igazolja.
+        const ok = await this.verify(r.workOrderId, technicianId, start, r.current ?? null);
         if (ok) {
           this.toast.show(`${r.workOrderNumber}: a mentés a szerveren megtörtént.`, 'success');
           this.closed.emit('saved');
         } else {
-          this.error.set(`${err.message} Ellenőriztük: a foglalás nem jött létre, a korábbi állapot érvényes.`);
+          this.error.set(
+            r.current
+              ? `${err.message} Ellenőriztük: az áthelyezés nem történt meg, a korábbi beosztás érvényes.`
+              : `${err.message} Ellenőriztük: a foglalás nem jött létre, a korábbi állapot érvényes.`,
+          );
         }
       } else {
         this.error.set(err.message);
@@ -290,7 +304,9 @@ export class AssignDialogComponent {
    * A munkalap élő olvasása: sikernek csak akkor számít, ha a szerver állapota (aktív kiszállás kezdése
    * és technikus) az elvárt. A helyi gyorsítótár első, régi értéke nem dönt: legfeljebb 6 mp-ig várunk.
    */
-  private async verify(workOrderId: string, technicianId: string, start: number): Promise<boolean> {
+  private async verify(workOrderId: string, technicianId: string, start: number, before: { technicianId: string; start: number } | null): Promise<boolean> {
+    // védőháló: azonos kiinduló és cél állapotnál az egyezés semmit nem bizonyít
+    if (before && before.technicianId === technicianId && before.start === start) return false;
     try {
       await firstValueFrom(
         this.woRepo.workOrder(workOrderId).pipe(
