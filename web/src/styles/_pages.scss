@@ -38,3 +38,178 @@ html { scroll-padding-bottom: 96px; }
 // Nyilvános oldalak fejléce (ügyfél foglalás) – márkaszínű sáv mindkét témában.
 .ff-topbar { background: var(--ff-side-bg); color: #fff; }
 .ff-topbar a, .ff-topbar .navbar-brand { color: #fff; }
+
+// =====================================================================
+// V11-07 – kapcsolódó képernyők (screens segédagent). Csak tokenekre épül,
+// mindkét témában (data-bs-theme="dark" | "light") olvasható.
+// =====================================================================
+
+// ---- Közös oldalfejléc (ff-page-header) ----
+.ff-page-header { display: block; margin-bottom: 1rem; }
+.ff-back-link {
+  display: inline-flex; align-items: center; gap: .25rem; font-size: var(--ff-fs-sm); font-weight: 500;
+  color: var(--ff-text-muted); text-decoration: none; margin-bottom: .35rem; min-height: 32px;
+  &:hover { color: var(--ff-link); text-decoration: underline; }
+}
+.ff-page-header .ff-page-head { margin-bottom: 0; align-items: flex-start; }
+.ff-page-head-text { min-width: 0; flex: 1 1 460px; }
+.ff-page-head-title { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.ff-page-head-title .ff-page-title { overflow-wrap: anywhere; }
+.ff-page-desc { margin: .25rem 0 0; color: var(--ff-text-muted); max-width: 72ch; font-size: var(--ff-fs-md); }
+.ff-page-head-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.ff-page-head-actions:empty { display: none; }
+@media (max-width: 575.98px) {
+  .ff-page-title { font-size: 1.4rem; }
+  .ff-page-head-actions { width: 100%; }
+}
+.ff-filterbar { padding: .75rem; }
+.ff-pre { white-space: pre-line; }
+
+// ---- Csoportkártyák, következő lépés ----
+.ff-group-grid { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+@media (min-width: 768px) and (max-width: 1199.98px) { .ff-group-grid { grid-template-columns: 1fr 1fr; } }
+.ff-group-title {
+  display: flex; align-items: center; gap: .5rem; font-size: var(--ff-fs-xs); text-transform: uppercase; letter-spacing: .06em;
+  color: var(--ff-text-muted); font-weight: 700; margin-bottom: .6rem;
+  i { color: var(--ff-accent); font-size: 1rem; }
+}
+[data-bs-theme='light'] .ff-group-title i { color: var(--ff-focus); }
+.ff-callout { background: var(--ff-surface-2); border: 1px solid var(--ff-border); border-left: 4px solid var(--ff-accent); border-radius: var(--ff-radius-sm); padding: .55rem .75rem; color: var(--ff-text); }
+[data-bs-theme='light'] .ff-callout { border-left-color: var(--ff-focus); }
+
+.ff-next-step {
+  display: flex; gap: .9rem; align-items: flex-start; background: var(--ff-surface); border: 1px solid var(--ff-border);
+  border-left: 4px solid var(--ff-accent); border-radius: var(--ff-radius); padding: .85rem 1.1rem; margin-bottom: 1rem; box-shadow: var(--ff-shadow);
+  h2 { color: var(--ff-heading); }
+}
+.ff-next-step-icon { font-size: 1.5rem; line-height: 1; color: var(--ff-accent); margin-top: .15rem; }
+[data-bs-theme='light'] .ff-next-step-icon { color: var(--ff-focus); }
+[data-bs-theme='light'] .ff-next-step { border-left-color: var(--ff-focus); }
+.ff-next-step-wait { border-left-color: var(--ff-st-scheduled-edge) !important; .ff-next-step-icon { color: var(--ff-st-scheduled-edge); } }
+.ff-next-step-done { border-left-color: var(--ff-st-completed-edge) !important; .ff-next-step-icon { color: var(--ff-st-completed-edge); } }
+@media (max-width: 575.98px) { .ff-next-step { flex-wrap: wrap; } }
+
+// ---- Veszélyes műveletek ----
+.ff-danger-zone {
+  border: 1px solid var(--bs-danger-border-subtle); border-radius: var(--ff-radius); padding: 1rem 1.25rem;
+  background: color-mix(in srgb, var(--bs-danger-bg-subtle) 45%, var(--ff-surface));
+  .ff-group-title, .ff-group-title i { color: var(--bs-danger-text-emphasis); }
+}
+.ff-danger-confirm { border-left: 4px solid var(--bs-danger); padding-left: .75rem; color: var(--ff-text); }
+
+// ---- Időrendi idővonal (kiszállások + események) ----
+.ff-timeline { list-style: none; margin: .5rem 0 0; padding: 0; position: relative; }
+.ff-timeline::before { content: ''; position: absolute; left: 11px; top: .5rem; bottom: .5rem; width: 2px; background: var(--ff-border); }
+.ff-tl-item { position: relative; padding: .45rem 0 .45rem 2.1rem; }
+.ff-tl-dot {
+  position: absolute; left: 6px; top: .85rem; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--ff-surface); border: 2px solid var(--ff-border-strong);
+}
+.ff-tl-visit .ff-tl-dot {
+  left: 0; top: .55rem; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--ff-st-scheduled-bg); border-color: var(--ff-st-scheduled-edge); color: var(--ff-st-scheduled-text); font-size: .75rem;
+}
+.ff-tl-visit .ff-tl-body { background: var(--ff-surface-2); border: 1px solid var(--ff-border); border-radius: var(--ff-radius-sm); padding: .55rem .75rem; }
+.ff-tl-kind { font-size: var(--ff-fs-xs); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; color: var(--ff-text-muted); }
+
+// ---- Jelvények: ügyfélnek látható / belső ----
+.badge.ff-badge-public { background: var(--ff-st-in_progress-bg); color: var(--ff-st-in_progress-text); box-shadow: inset 0 0 0 1px var(--ff-st-in_progress-edge); font-weight: 600; }
+.badge.ff-badge-internal { background: var(--ff-absence-bg); color: var(--ff-absence-text); box-shadow: inset 0 0 0 1px currentColor; font-weight: 600; }
+.badge.ff-badge-ok { background: var(--ff-st-in_progress-bg); color: var(--ff-st-in_progress-text); box-shadow: inset 0 0 0 1px var(--ff-st-in_progress-edge); }
+.badge.ff-badge-off { background: var(--ff-st-cancelled-bg); color: var(--ff-st-cancelled-text); box-shadow: inset 0 0 0 1px var(--ff-st-cancelled-edge); }
+.ff-note { border-left: 4px solid transparent; padding-left: .75rem; }
+.ff-note-public { border-left-color: var(--ff-st-in_progress-edge); }
+.ff-note-internal { border-left-color: var(--ff-absence-text); }
+
+// ---- Időpontajánlás: napok szerint csoportosított, kijelölhető idősávok ----
+.ff-slot-days { max-height: 420px; overflow: auto; padding-right: .25rem; display: flex; flex-direction: column; gap: .9rem; }
+.ff-slot-day-title { font-size: var(--ff-fs-sm); font-weight: 700; color: var(--ff-heading); margin: 0 0 .4rem; }
+.ff-slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; }
+.ff-slot-option {
+  display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; text-align: left; min-height: 52px;
+  padding: .5rem .7rem; border-radius: var(--ff-radius-sm); border: 1px solid var(--ff-border-strong);
+  background: var(--ff-surface); color: var(--ff-text); cursor: pointer;
+  &:hover:not(:disabled):not([aria-pressed='true']) { background: var(--ff-surface-3); color: var(--ff-heading); }
+  &:disabled { opacity: .6; cursor: not-allowed; }
+  .ff-slot-time { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ff-slot-tech { font-size: var(--ff-fs-sm); color: var(--ff-text-muted); }
+  &[aria-pressed='true'] {
+    background: var(--ff-accent); border-color: var(--ff-accent); color: var(--ff-on-accent); box-shadow: 0 0 0 2px var(--ff-surface), 0 0 0 4px var(--ff-accent);
+    .ff-slot-tech { color: var(--ff-on-accent); }
+    .ff-slot-time::before { content: '✓ '; }
+  }
+}
+[data-bs-theme='light'] .ff-slot-option[aria-pressed='true'] {
+  background: var(--ff-petrol); border-color: var(--ff-petrol); color: #fff; box-shadow: 0 0 0 2px var(--ff-surface), 0 0 0 4px var(--ff-accent);
+  .ff-slot-tech { color: #CFE7EA; }
+}
+.ff-confirm-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-top: 1rem;
+  padding: .85rem 1rem; border-radius: var(--ff-radius); background: var(--ff-surface-2); border: 1px solid var(--ff-accent);
+}
+.ff-confirm-summary { min-width: 0; }
+@media (max-width: 575.98px) {
+  .ff-confirm-bar > .btn, .ff-confirm-actions, .ff-confirm-actions .btn { width: 100%; }
+  .ff-confirm-actions { flex-wrap: nowrap !important; }
+  .ff-confirm-actions .btn { flex: 1 1 0; width: auto; }
+  // Ügyfélfoglalás: a megerősítés mobilon az alsó szélhez tapad (az oldalon nincs beviteli mező)
+  .ff-confirm-sticky { position: sticky; bottom: .5rem; z-index: 5; box-shadow: var(--ff-shadow); background: var(--ff-surface); }
+}
+.ff-next-steps { border: 1px dashed var(--ff-border-strong); border-radius: var(--ff-radius-sm); padding: .75rem; margin-bottom: .5rem; }
+.ff-eligibility li { padding: .1rem 0; }
+.ff-eligibility .ff-ineligible { color: var(--ff-text-muted); }
+
+// ---- Technikus: kiszállás és feladataim ----
+.ff-visit-head { margin: .25rem 0 1rem; }
+.ff-visit-time { font-size: 1.6rem; font-weight: 800; color: var(--ff-heading); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.ff-visit-date { font-size: var(--ff-fs-md); font-weight: 500; color: var(--ff-text-muted); }
+.ff-field .ff-sticky-actions { margin: 0 -.25rem; padding-left: .25rem; padding-right: .25rem; }
+.ff-next-link:focus-visible { border-radius: 1rem; }
+.ff-next-card { box-shadow: var(--ff-shadow); }
+.ff-next-kicker { font-size: var(--ff-fs-xs); text-transform: uppercase; letter-spacing: .08em; font-weight: 700; color: var(--ff-mint); }
+.ff-next-time { font-size: 2.1rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; margin-top: .15rem; }
+.ff-next-date { font-size: var(--ff-fs-sm); color: #B9D3D8; margin-bottom: .6rem; text-transform: capitalize; }
+.ff-next-site { font-size: 1.3rem; font-weight: 700; line-height: 1.25; }
+.ff-next-address { font-size: 1.05rem; color: #E6F1F3; margin-top: .15rem; }
+.ff-next-meta { font-size: var(--ff-fs-sm); color: var(--ff-mint-light); margin-top: .35rem; }
+.ff-next-cta { margin-top: .85rem; display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; color: var(--ff-mint); }
+.ff-task-item { padding-top: .7rem; padding-bottom: .7rem; color: var(--ff-text); strong, .fw-semibold { color: var(--ff-heading); } }
+
+// ---- Ügyfélfoglalás: lépésjelző ----
+.ff-steps-wrap { background: var(--ff-surface); border: 1px solid var(--ff-border); border-radius: var(--ff-radius); padding: .75rem .75rem .6rem; box-shadow: var(--ff-shadow); }
+.ff-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .25rem; counter-reset: none; }
+.ff-step { position: relative; display: flex; flex-direction: column; align-items: center; gap: .3rem; text-align: center; min-width: 0; color: var(--ff-text-muted); }
+.ff-step:not(:last-child)::after {
+  content: ''; position: absolute; top: 14px; left: calc(50% + 18px); right: calc(-50% + 18px); height: 2px; background: var(--ff-border-strong);
+}
+.ff-step.is-done:not(:last-child)::after { background: var(--ff-accent); }
+.ff-step-dot {
+  width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: .8rem;
+  border: 2px solid var(--ff-border-strong); background: var(--ff-surface); color: var(--ff-text-muted); position: relative; z-index: 1;
+}
+.ff-step.is-done .ff-step-dot { background: var(--ff-accent); border-color: var(--ff-accent); color: var(--ff-on-accent); }
+.ff-step.is-current .ff-step-dot { border-color: var(--ff-accent); color: var(--ff-heading); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ff-accent) 35%, transparent); }
+.ff-step.is-current { color: var(--ff-heading); font-weight: 700; }
+.ff-step-label { font-size: .72rem; line-height: 1.15; overflow-wrap: anywhere; }
+.ff-step-caption { text-align: center; font-size: var(--ff-fs-sm); color: var(--ff-text-muted); margin-top: .5rem; }
+@media (max-width: 419.98px) {
+  .ff-step-label { font-size: .66rem; }
+  .ff-step.is-current .ff-step-label { white-space: nowrap; overflow-wrap: normal; }
+  .ff-step:not(.is-current) .ff-step-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
+// ---- Levélnézet (tesztfelület) ----
+.ff-mailbox { padding: 1rem; background: repeating-linear-gradient(-45deg, transparent 0 14px, color-mix(in srgb, #F59E0B 6%, transparent) 14px 28px); }
+.ff-mailbox-banner { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; font-size: var(--ff-fs-md); }
+.ff-mail-frame { background: #fff; }
+
+// ---- Belépés, jelszóbeállítás, hiba/üres állapot ----
+.ff-login-brand { font-size: 2.4rem; font-weight: 800; color: var(--ff-mint); letter-spacing: -.02em; }
+.ff-login-tagline { color: #9DB4BA; }
+.ff-auth-card { box-shadow: 0 20px 50px rgba(0, 0, 0, .35); }
+.ff-state-card { padding: 2.5rem 1.5rem; }
+.ff-state-icon {
+  display: inline-flex; width: 56px; height: 56px; border-radius: 50%; align-items: center; justify-content: center; font-size: 1.6rem; margin-bottom: .75rem;
+  background: var(--ff-surface-3); color: var(--ff-accent);
+}
+[data-bs-theme='light'] .ff-state-icon { color: var(--ff-focus); }

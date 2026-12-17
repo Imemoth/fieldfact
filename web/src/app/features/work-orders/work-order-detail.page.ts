@@ -3,125 +3,195 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, of, switchMap } from 'rxjs';
-import { VISIT_OUTCOME_LABELS, canPerform, type Contact, type DomainEvent, type Visit, type WorkOrder } from '@shared';
+import { VISIT_OUTCOME_LABELS, canPerform, formatDateTimeHu, type Contact, type DomainEvent, type Visit, type WorkOrder } from '@shared';
 import { CatalogRepository, CustomerRepository, OperationsApi, StaffRepository, VisitRepository, WorkOrderRepository } from '../../core/ports';
 import { ToastService } from '../../core/toast.service';
 import { errorText } from '../../core/errors';
 import { UI, downloadBlob } from '../../ui/ui';
 import { SchedulingPanelComponent } from './scheduling-panel.component';
+import { PageHeaderComponent } from '../../ui/page-header.component';
+
+interface NextStep {
+  title: string;
+  text: string;
+  icon: string;
+  tone: 'action' | 'wait' | 'done';
+}
+
+interface TimelineItem {
+  key: string;
+  at: number;
+  visit?: Visit;
+  event?: DomainEvent;
+}
 
 @Component({
   selector: 'ff-work-order-detail-page',
-  imports: [FormsModule, RouterLink, SchedulingPanelComponent, ...UI],
+  imports: [FormsModule, RouterLink, SchedulingPanelComponent, PageHeaderComponent, ...UI],
   template: `
     <div class="container-fluid ff-main">
-      <a routerLink="/szervezes" class="small">‹ Naptár</a>
       @if (loadError()) {
+        <a routerLink="/szervezes" class="ff-back-link">‹ Naptár</a>
         <ff-error [text]="loadError()!" />
       } @else if (wo() === undefined) {
+        <a routerLink="/szervezes" class="ff-back-link">‹ Naptár</a>
         <ff-loading />
       } @else if (wo() === null) {
+        <a routerLink="/szervezes" class="ff-back-link">‹ Naptár</a>
         <ff-empty text="A munkalap nem található."><a routerLink="/munkalapok" class="btn btn-sm btn-primary">Munkalapok</a></ff-empty>
       } @else {
         @let w = wo()!;
-        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-          <h1 class="ff-page-title">Munkalap {{ w.number }}</h1>
-          <ff-status [status]="w.status" />
-        </div>
-        <div class="row g-3">
-          <div class="col-lg-5">
-            <section class="ff-card mb-3" aria-labelledby="wo-data">
-              <h2 id="wo-data" class="h5">Adatok</h2>
-              <dl class="ff-kv mb-0">
-                <dt>Ügyfél</dt><dd><a [routerLink]="['/ugyfelek', w.customerId]">{{ w.snapshot.customerName }}</a></dd>
-                <dt>Objektum</dt><dd><a [routerLink]="['/objektumok', w.siteId]">{{ w.snapshot.siteName }}</a><div class="small ff-muted">{{ w.snapshot.siteAddress }}</div></dd>
-                <dt>Szolgáltatás</dt><dd>{{ w.snapshot.serviceName }} <span class="ff-muted">({{ w.snapshot.durationMinutes }} perc + {{ w.snapshot.travelBufferMinutes }} perc utazás)</span></dd>
-                <dt>Kapcsolattartó</dt><dd>{{ w.snapshot.contactName }}<div class="small ff-muted">{{ w.snapshot.contactEmail }} {{ w.snapshot.contactPhone }}</div></dd>
-                <dt>Leírás</dt><dd style="white-space: pre-line">{{ w.snapshot.description || '–' }}</dd>
-                <dt>Létrehozta</dt><dd>{{ w.createdByName }}, {{ w.createdAt | huDateTime }}</dd>
-                @if (w.activeVisitStart) {
-                  <dt>Időpont</dt><dd><strong>{{ w.activeVisitStart | huDateTime }}</strong> · {{ w.activeTechnicianName }}</dd>
-                }
-                @if (w.bookingLinkExpiresAt) {
-                  <dt>Foglalási link</dt><dd>aktív, lejár: {{ w.bookingLinkExpiresAt | huDateTime }}</dd>
-                }
-              </dl>
-              @if (canEdit()) {
-                <details class="mt-3">
-                  <summary>Címzett vagy leírás módosítása</summary>
-                  <div class="mt-2">
-                    <label class="form-label small" for="e-contact">Címzett kapcsolattartó</label>
-                    <select id="e-contact" class="form-select mb-2" [(ngModel)]="editContact">
-                      @for (c of contacts(); track c.id) { <option [value]="c.id">{{ c.name }} ({{ c.email }})</option> }
-                    </select>
-                    <label class="form-label small" for="e-desc">Leírás</label>
-                    <textarea id="e-desc" class="form-control mb-2" rows="3" [(ngModel)]="editDesc"></textarea>
-                    <button type="button" class="btn btn-sm btn-primary" (click)="saveEdit()" [disabled]="busy()">Mentés</button>
-                  </div>
-                </details>
-              }
-            </section>
+        <ff-page-header [title]="'Munkalap ' + w.number" backLink="/szervezes" backLabel="Naptár">
+          <ff-status ffHeaderBadge [status]="w.status" />
+          <p ffHeaderMeta class="ff-page-desc">{{ w.snapshot.serviceName }} · {{ w.snapshot.customerName }} · {{ w.snapshot.siteName }}</p>
+          @if (canPerform(w.status, 'sendLink')) {
+            <button type="button" class="btn btn-mint" (click)="sendLink()" [disabled]="busy()"><i class="bi bi-send me-1" aria-hidden="true"></i>{{ w.bookingLinkExpiresAt ? 'Új foglalási link küldése' : 'Foglalási link küldése' }}</button>
+          }
+          @if (w.bookingLinkExpiresAt && canPerform(w.status, 'sendLink')) {
+            <button type="button" class="btn btn-ff" (click)="revokeLink()" [disabled]="busy()">Link visszavonása</button>
+          }
+          @if (hasCompletedVisit()) {
+            <button type="button" class="btn btn-ff" (click)="pdf('customer')" [disabled]="busy()"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF – ügyfélpéldány</button>
+            <button type="button" class="btn btn-ff" (click)="pdf('internal')" [disabled]="busy()"><i class="bi bi-file-earmark-lock me-1" aria-hidden="true"></i>PDF – belső példány</button>
+          }
+        </ff-page-header>
 
-            <section class="ff-card mb-3" aria-labelledby="wo-actions">
-              <h2 id="wo-actions" class="h5">Műveletek</h2>
-              <div class="d-flex flex-wrap gap-2">
-                @if (canPerform(w.status, 'sendLink')) {
-                  <button type="button" class="btn btn-mint" (click)="sendLink()" [disabled]="busy()">{{ w.bookingLinkExpiresAt ? 'Új foglalási link küldése' : 'Foglalási link küldése' }}</button>
+        <section class="ff-next-step ff-next-step-{{ next().tone }}" aria-labelledby="wo-next">
+          <i class="bi {{ next().icon }} ff-next-step-icon" aria-hidden="true"></i>
+          <div class="flex-grow-1">
+            <div class="ff-section-title mb-0">Következő lépés</div>
+            <h2 id="wo-next" class="h6 mb-1">{{ next().title }}</h2>
+            <p class="small mb-0">{{ next().text }}</p>
+          </div>
+          @if (w.status === 'unscheduled' || w.status === 'scheduled') {
+            <a class="btn btn-sm btn-ff align-self-center" href="#utemezes" (click)="focusScheduling($event)">{{ w.status === 'scheduled' ? 'Átütemezés' : 'Időpont kiválasztása' }}</a>
+          }
+        </section>
+        @if (actionError()) { <div class="alert alert-danger" role="alert">{{ actionError() }}</div> }
+
+        <div class="row g-3">
+          <div class="col-xl-5">
+            <div class="ff-group-grid">
+              <section class="ff-card" aria-labelledby="g-site">
+                <h2 id="g-site" class="ff-group-title"><i class="bi bi-geo-alt" aria-hidden="true"></i>Helyszín</h2>
+                <div class="fw-semibold"><a [routerLink]="['/objektumok', w.siteId]">{{ w.snapshot.siteName }}</a></div>
+                <div class="small">{{ w.snapshot.siteAddress }}</div>
+                <div class="small ff-muted">Ügyfél: <a [routerLink]="['/ugyfelek', w.customerId]">{{ w.snapshot.customerName }}</a></div>
+                @if (w.snapshot.accessNotes) { <div class="ff-callout small mt-2"><strong>Bejutás:</strong> {{ w.snapshot.accessNotes }}</div> }
+              </section>
+              <section class="ff-card" aria-labelledby="g-contact">
+                <h2 id="g-contact" class="ff-group-title"><i class="bi bi-person-lines-fill" aria-hidden="true"></i>Kapcsolattartó</h2>
+                <div class="fw-semibold">{{ w.snapshot.contactName }}</div>
+                <div class="small text-break">{{ w.snapshot.contactEmail }}</div>
+                @if (w.snapshot.contactPhone) { <div class="small"><a [href]="'tel:' + w.snapshot.contactPhone.replaceAll(' ', '')">{{ w.snapshot.contactPhone }}</a></div> }
+              </section>
+              <section class="ff-card" aria-labelledby="g-task">
+                <h2 id="g-task" class="ff-group-title"><i class="bi bi-tools" aria-hidden="true"></i>Feladat</h2>
+                <div class="fw-semibold">{{ w.snapshot.serviceName }}</div>
+                <div class="small ff-muted mb-2">{{ w.snapshot.durationMinutes }} perc munka + {{ w.snapshot.travelBufferMinutes }} perc utazás</div>
+                <div class="ff-pre">{{ w.snapshot.description || '–' }}</div>
+                <div class="small ff-muted mt-2">Létrehozta: {{ w.createdByName }}, {{ w.createdAt | huDateTime }}</div>
+                @if (canEdit()) {
+                  <details class="mt-3">
+                    <summary>Címzett vagy leírás módosítása</summary>
+                    <div class="mt-2">
+                      <label class="form-label small" for="e-contact">Címzett kapcsolattartó</label>
+                      <select id="e-contact" class="form-select mb-2" [(ngModel)]="editContact">
+                        @for (c of contacts(); track c.id) { <option [value]="c.id">{{ c.name }} ({{ c.email }})</option> }
+                      </select>
+                      <label class="form-label small" for="e-desc">Leírás</label>
+                      <textarea id="e-desc" class="form-control mb-2" rows="3" [(ngModel)]="editDesc"></textarea>
+                      <button type="button" class="btn btn-sm btn-mint" (click)="saveEdit()" [disabled]="busy()">Mentés</button>
+                    </div>
+                  </details>
                 }
-                @if (w.bookingLinkExpiresAt && canPerform(w.status, 'sendLink')) {
-                  <button type="button" class="btn btn-outline-secondary" (click)="revokeLink()" [disabled]="busy()">Link visszavonása</button>
+              </section>
+              <section class="ff-card" aria-labelledby="g-sched">
+                <h2 id="g-sched" class="ff-group-title"><i class="bi bi-calendar-event" aria-hidden="true"></i>Ütemezés</h2>
+                <dl class="ff-kv mb-0">
+                  <dt>Időpont</dt>
+                  <dd>
+                    @if (w.activeVisitStart) {
+                      <strong>{{ w.activeVisitStart | huDateTime }}</strong>
+                      <div class="small">{{ w.activeTechnicianName }}</div>
+                    } @else { <span class="ff-muted">Nincs kiosztott időpont</span> }
+                  </dd>
+                  <dt>Kiszállások</dt><dd>{{ visits().length }}</dd>
+                  @if (w.bookingLinkExpiresAt) {
+                    <dt>Foglalási link</dt><dd>aktív, lejár: {{ w.bookingLinkExpiresAt | huDateTime }}</dd>
+                  }
+                  @if (w.completedAt) {
+                    <dt>Lezárva</dt><dd>{{ w.completedAt | huDateTime }}</dd>
+                  }
+                </dl>
+                @if (w.status === 'completed' || w.status === 'cancelled') { <p class="small ff-muted mt-2 mb-0">A munkalap le van zárva, további ütemezés nem lehetséges.</p> }
+                @if (w.status === 'in_progress') { <p class="small ff-muted mt-2 mb-0">A technikus dolgozik a munkán; a lezárást a technikus végzi.</p> }
+              </section>
+            </div>
+
+            @if (canPerform(w.status, 'cancelVisit') || canPerform(w.status, 'cancelWorkOrder')) {
+              <section class="ff-danger-zone mt-3" aria-labelledby="g-danger">
+                <h2 id="g-danger" class="ff-group-title"><i class="bi bi-exclamation-octagon" aria-hidden="true"></i>Veszélyes műveletek</h2>
+                @if (confirming(); as c) {
+                  <div class="ff-danger-confirm" data-testid="danger-confirm">
+                    <p class="mb-2 fw-semibold">{{ c === 'visit' ? 'Biztosan lemondod a kiszállást? A kapcsolattartó értesítést kap, a munkalap újra ütemezésre vár.' : 'Biztosan visszavonod a munkalapot? Ezután nem ütemezhető, és nem vonható vissza.' }}</p>
+                    <div class="d-flex flex-wrap gap-2">
+                      <button type="button" class="btn btn-danger" (click)="c === 'visit' ? cancelVisit() : cancelWorkOrder()" [disabled]="busy()">{{ c === 'visit' ? 'Igen, lemondom a kiszállást' : 'Igen, visszavonom a munkalapot' }}</button>
+                      <button type="button" class="btn btn-ff" (click)="confirming.set(null)">Mégse</button>
+                    </div>
+                  </div>
+                } @else {
+                  <p class="small ff-muted">Ezek a műveletek értesítést küldenek vagy véglegesek. Megerősítést kérünk.</p>
+                  <div class="d-flex flex-wrap gap-2">
+                    @if (canPerform(w.status, 'cancelVisit')) {
+                      <button type="button" class="btn btn-outline-danger" (click)="confirming.set('visit')" [disabled]="busy()">Kiszállás lemondása</button>
+                    }
+                    @if (canPerform(w.status, 'cancelWorkOrder')) {
+                      <button type="button" class="btn btn-outline-danger" (click)="confirming.set('workOrder')" [disabled]="busy()">Munkalap visszavonása</button>
+                    }
+                  </div>
                 }
-                @if (canPerform(w.status, 'cancelVisit')) {
-                  <button type="button" class="btn btn-outline-danger" (click)="cancelVisit()" [disabled]="busy()">Kiszállás lemondása</button>
-                }
-                @if (canPerform(w.status, 'cancelWorkOrder')) {
-                  <button type="button" class="btn btn-outline-danger" (click)="cancelWorkOrder()" [disabled]="busy()">Munkalap visszavonása</button>
-                }
-                @if (hasCompletedVisit()) {
-                  <button type="button" class="btn btn-outline-primary" (click)="pdf('customer')" [disabled]="busy()">PDF – ügyfélpéldány</button>
-                  <button type="button" class="btn btn-outline-primary" (click)="pdf('internal')" [disabled]="busy()">PDF – belső példány</button>
-                }
-              </div>
-              @if (actionError()) { <div class="alert alert-danger mt-3 mb-0" role="alert">{{ actionError() }}</div> }
-              @if (w.status === 'completed' || w.status === 'cancelled') { <p class="small ff-muted mt-2 mb-0">A munkalap le van zárva, további ütemezés nem lehetséges.</p> }
-              @if (w.status === 'in_progress') { <p class="small ff-muted mt-2 mb-0">A technikus dolgozik a munkán; a lezárást a technikus végzi.</p> }
-            </section>
+              </section>
+            }
           </div>
 
-          <div class="col-lg-7">
+          <div class="col-xl-7">
             @if (w.status === 'unscheduled' || w.status === 'scheduled') {
               <div class="mb-3">
                 <ff-scheduling-panel [wo]="w" [technicians]="technicians()" [areas]="areas()" [skills]="skills()" />
               </div>
             }
-            <section class="ff-card mb-3" aria-labelledby="wo-visits">
-              <h2 id="wo-visits" class="h5">Kiszállások ({{ visits().length }})</h2>
-              @for (v of visits(); track v.id) {
-                <div class="border-top py-2">
-                  <div class="d-flex flex-wrap gap-2 align-items-center">
-                    <strong>{{ v.start | huRange: v.end }}</strong><ff-status [status]="v.status" kind="visit" /><span>{{ v.technicianName }}</span>
-                  </div>
-                  @if (v.status === 'completed') {
-                    <div class="small mt-1">
-                      <div><strong>Eredmény:</strong> {{ outcome(v) }}</div>
-                      <div><strong>Elvégzett munka:</strong> {{ v.workDone }}</div>
-                      @if (v.customerNote) { <div><strong>Ügyfélnek:</strong> {{ v.customerNote }}</div> }
-                      @if (v.internalNote) { <div class="text-danger-emphasis"><strong>Belső megjegyzés:</strong> {{ v.internalNote }}</div> }
-                      @if (v.followupReason) { <div><strong>További kiszállás oka:</strong> {{ v.followupReason }}</div> }
-                      <div class="ff-muted">Kezdés: {{ v.startedAt | huDateTime }} · Befejezés: {{ v.finishedAt | huDateTime }}</div>
-                    </div>
+            <section class="ff-card" aria-labelledby="wo-history">
+              <h2 id="wo-history" class="h5">Előzmények <span class="ff-muted fw-normal small">· {{ visits().length }} kiszállás, {{ events().length }} esemény</span></h2>
+              <ol class="ff-timeline" aria-label="Kiszállások és események időrendben">
+                @for (item of timeline(); track item.key) {
+                  @if (item.visit; as v) {
+                    <li class="ff-tl-item ff-tl-visit">
+                      <span class="ff-tl-dot" aria-hidden="true"><i class="bi bi-truck"></i></span>
+                      <div class="ff-tl-body">
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                          <span class="ff-tl-kind">Kiszállás</span>
+                          <strong>{{ v.start | huRange: v.end }}</strong><ff-status [status]="v.status" kind="visit" /><span>{{ v.technicianName }}</span>
+                        </div>
+                        @if (v.status === 'completed') {
+                          <div class="small mt-1">
+                            <div><strong>Eredmény:</strong> {{ outcome(v) }}</div>
+                            <div><strong>Elvégzett munka:</strong> {{ v.workDone }}</div>
+                            @if (v.customerNote) { <div><span class="badge ff-badge-public me-1">Ügyfélnek látható</span>{{ v.customerNote }}</div> }
+                            @if (v.internalNote) { <div><span class="badge ff-badge-internal me-1">Belső megjegyzés</span>{{ v.internalNote }}</div> }
+                            @if (v.followupReason) { <div><strong>További kiszállás oka:</strong> {{ v.followupReason }}</div> }
+                            <div class="ff-muted">Kezdés: {{ v.startedAt | huDateTime }} · Befejezés: {{ v.finishedAt | huDateTime }}</div>
+                          </div>
+                        }
+                      </div>
+                    </li>
+                  } @else if (item.event; as e) {
+                    <li class="ff-tl-item">
+                      <span class="ff-tl-dot" aria-hidden="true"></span>
+                      <div class="ff-tl-body small"><span class="ff-muted">{{ e.at | huDateTime }}</span> · <strong>{{ e.actor.name }}</strong> · {{ e.message }}</div>
+                    </li>
                   }
-                </div>
-              } @empty {
-                <p class="ff-muted mb-0">Még nincs kiszállás.</p>
-              }
-            </section>
-            <section class="ff-card" aria-labelledby="wo-events">
-              <h2 id="wo-events" class="h5">Eseménynapló</h2>
-              <ol class="list-unstyled mb-0 small">
-                @for (e of events(); track e.id) {
-                  <li class="border-top py-1"><span class="ff-muted">{{ e.at | huDateTime }}</span> · <strong>{{ e.actor.name }}</strong> · {{ e.message }}</li>
-                } @empty { <li class="ff-muted">Nincs esemény.</li> }
+                } @empty { <li class="ff-muted">Még nincs kiszállás vagy esemény.</li> }
               </ol>
             </section>
           </div>
@@ -168,6 +238,32 @@ export class WorkOrderDetailPage {
     toObservable(computed(() => this.wo()?.customerId)).pipe(switchMap((cid) => (cid ? this.customers.contacts(cid) : of([] as Contact[])))),
     { initialValue: [] as Contact[] },
   );
+  protected readonly confirming = signal<'visit' | 'workOrder' | null>(null);
+  /** Kiszállások (a tervezett kezdésnél) és események egy időrendi idővonalon. */
+  protected readonly timeline = computed<TimelineItem[]>(() =>
+    [
+      ...this.visits().map((v): TimelineItem => ({ key: 'v-' + v.id, at: +v.start, visit: v })),
+      ...this.events().map((e): TimelineItem => ({ key: 'e-' + e.id, at: +e.at, event: e })),
+    ].sort((a, b) => a.at - b.at || (a.visit ? -1 : 1)),
+  );
+  protected readonly next = computed<NextStep>(() => {
+    const w = this.wo();
+    if (!w) return { title: '', text: '', icon: 'bi-info-circle', tone: 'wait' };
+    switch (w.status) {
+      case 'unscheduled':
+        return w.bookingLinkExpiresAt
+          ? { title: 'Várakozás az ügyfél foglalására', text: `Az ügyfél a levélben kapott linken választhat időpontot (lejár: ${formatDateTimeHu(w.bookingLinkExpiresAt)}). Közben te is kioszthatod.`, icon: 'bi-hourglass-split', tone: 'wait' }
+          : { title: 'Időpont kiválasztása', text: 'Válassz az ajánlott időpontok közül, osszd ki kézzel, vagy küldj foglalási linket az ügyfélnek.', icon: 'bi-calendar-plus', tone: 'action' };
+      case 'scheduled':
+        return { title: 'Kiszállás a technikusnál', text: `${w.activeTechnicianName ?? ''} ${w.activeVisitStart ? formatDateTimeHu(w.activeVisitStart) : ''} időpontra van beosztva. Szükség esetén átütemezheted.`.trim(), icon: 'bi-truck', tone: 'wait' };
+      case 'in_progress':
+        return { title: 'A munka folyamatban', text: 'A technikus a helyszínen dolgozik; a lezárást ő végzi.', icon: 'bi-tools', tone: 'wait' };
+      case 'completed':
+        return { title: 'A munkalap lezárva', text: 'Az ügyfélpéldányt e-mailben elküldtük. A PDF fent letölthető.', icon: 'bi-check2-circle', tone: 'done' };
+      default:
+        return { title: 'A munkalap visszavonva', text: 'Ehhez a munkalaphoz nincs további teendő.', icon: 'bi-x-circle', tone: 'done' };
+    }
+  });
   protected readonly hasCompletedVisit = computed(() => this.visits().some((v) => v.status === 'completed'));
   protected readonly canEdit = computed(() => {
     const w = this.wo();
@@ -212,15 +308,21 @@ export class WorkOrderDetailPage {
       this.toast.show('A foglalási link visszavonva.');
     });
   }
+  focusScheduling(e: Event) {
+    e.preventDefault();
+    const el = document.getElementById('utemezes');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el?.focus({ preventScroll: true });
+  }
   cancelVisit() {
-    if (!confirm('Biztosan lemondod a kiszállást? A kapcsolattartó értesítést kap.')) return;
+    this.confirming.set(null);
     return this.run(async () => {
       await this.ops.cancelVisit(this.id());
       this.toast.show('A kiszállás lemondva, a munkalap újra ütemezésre vár.');
     });
   }
   cancelWorkOrder() {
-    if (!confirm('Biztosan visszavonod a munkalapot?')) return;
+    this.confirming.set(null);
     return this.run(async () => {
       await this.ops.cancelWorkOrder(this.id());
       this.toast.show('A munkalap visszavonva.');

@@ -7,13 +7,14 @@ import { SessionService } from '../../core/session.service';
 import { ToastService } from '../../core/toast.service';
 import { errorText } from '../../core/errors';
 import { UI } from '../../ui/ui';
+import { PageHeaderComponent } from '../../ui/page-header.component';
 
 @Component({
   selector: 'ff-staff-page',
-  imports: [ReactiveFormsModule, FormsModule, ...UI],
+  imports: [ReactiveFormsModule, FormsModule, PageHeaderComponent, ...UI],
   template: `
     <div class="container ff-main">
-      <h1 class="ff-page-title mb-3">Munkatársak és hozzáférések</h1>
+      <ff-page-header title="Munkatársak és hozzáférések" description="Szerepkörök, hozzáférés és meghívók. A meghívott a levélben kapott linken állítja be a jelszavát." />
       <div class="row g-3">
         <div class="col-lg-8">
           @if (users() === undefined) { <ff-loading /> }

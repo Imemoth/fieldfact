@@ -96,3 +96,8 @@
 .ff-skip { z-index: 2000; background: var(--ff-surface); color: var(--ff-text); }
 .ff-main-area { flex: 1; min-width: 0; }
 .ff-header-user { display: inline-flex; align-items: center; gap: .5rem; color: var(--ff-text); font-size: .9rem; font-weight: 500; }
+// Az oldalsáv oszlopa a teljes oldalmagasságban petrol (hosszú oldalakon, teljes oldalas képernyőképen is).
+@media (min-width: 992px) {
+  .ff-app { background: linear-gradient(to right, var(--ff-side-bg) var(--ff-sidebar-w), transparent 0); }
+  .ff-app.nav-collapsed { background: linear-gradient(to right, var(--ff-side-bg) var(--ff-sidebar-w-collapsed), transparent 0); }
+}

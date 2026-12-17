@@ -6,13 +6,14 @@ import { CatalogRepository } from '../../core/ports';
 import { ToastService } from '../../core/toast.service';
 import { errorText } from '../../core/errors';
 import { UI } from '../../ui/ui';
+import { PageHeaderComponent } from '../../ui/page-header.component';
 
 @Component({
   selector: 'ff-settings-page',
-  imports: [FormsModule, ...UI],
+  imports: [FormsModule, PageHeaderComponent, ...UI],
   template: `
     <div class="container ff-main">
-      <h1 class="ff-page-title mb-3">Beállítások</h1>
+      <ff-page-header title="Beállítások" description="Szolgáltatások, kompetenciák és területek – az ütemezés szabályai ezekből dolgoznak." />
       @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
       <div class="row g-3">
         <section class="col-lg-6" aria-labelledby="svc-title">

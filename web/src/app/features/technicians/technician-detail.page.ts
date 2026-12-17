@@ -8,21 +8,21 @@ import { CatalogRepository, OperationsApi, StaffRepository } from '../../core/po
 import { ToastService } from '../../core/toast.service';
 import { errorText } from '../../core/errors';
 import { UI } from '../../ui/ui';
+import { PageHeaderComponent } from '../../ui/page-header.component';
 
 type DayKey = keyof WeeklyHours;
 const DAYS: DayKey[] = ['1', '2', '3', '4', '5', '6', '7'];
 
 @Component({
   selector: 'ff-technician-detail-page',
-  imports: [FormsModule, RouterLink, ...UI],
+  imports: [FormsModule, RouterLink, PageHeaderComponent, ...UI],
   template: `
     <div class="container ff-main">
-      <a routerLink="/technikusok" class="small">‹ Technikusok</a>
-      @if (tech() === undefined) { <ff-loading /> }
-      @else if (tech() === null) { <ff-empty text="A technikus nem található." /> }
+      @if (tech() === undefined) { <a routerLink="/technikusok" class="ff-back-link">‹ Technikusok</a><ff-loading /> }
+      @else if (tech() === null) { <a routerLink="/technikusok" class="ff-back-link">‹ Technikusok</a><ff-empty text="A technikus nem található." /> }
       @else {
         @let t = tech()!;
-        <h1 class="ff-page-title mb-3">{{ t.displayName }}</h1>
+        <ff-page-header [title]="t.displayName" description="Területek, kompetenciák, munkaidő és távollétek." backLink="/technikusok" backLabel="Technikusok" />
         <div class="row g-3">
           <div class="col-lg-7">
             <section class="ff-card" aria-labelledby="t-profile">

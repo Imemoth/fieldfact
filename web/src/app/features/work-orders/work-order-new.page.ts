@@ -8,15 +8,14 @@ import { CatalogRepository, CustomerRepository, OperationsApi } from '../../core
 import { ToastService } from '../../core/toast.service';
 import { errorText } from '../../core/errors';
 import { UI } from '../../ui/ui';
+import { PageHeaderComponent } from '../../ui/page-header.component';
 
 @Component({
   selector: 'ff-work-order-new-page',
-  imports: [ReactiveFormsModule, RouterLink, ...UI],
+  imports: [ReactiveFormsModule, RouterLink, PageHeaderComponent, ...UI],
   template: `
     <div class="container ff-main" style="max-width: 820px">
-      <a routerLink="/munkalapok" class="small">‹ Munkalapok</a>
-      <h1 class="ff-page-title mb-3">Új munkalap</h1>
-      <p class="ff-muted">A munkalap időpont nélkül jön létre („Ütemezésre vár”). Az időpontot utána foglalhatod, vagy foglalási linket küldhetsz a kapcsolattartónak.</p>
+      <ff-page-header title="Új munkalap" description="A munkalap időpont nélkül jön létre („Ütemezésre vár”). Az időpontot utána foglalhatod, vagy foglalási linket küldhetsz a kapcsolattartónak." backLink="/munkalapok" backLabel="Munkalapok" />
       <form class="ff-card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
         @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
         <div class="row g-3">

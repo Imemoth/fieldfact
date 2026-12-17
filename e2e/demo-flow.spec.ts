@@ -47,8 +47,11 @@ test('1. Munkaszervező időpont nélkül rögzíti a pécsi munkát és foglal�
   // Automatikus ajánlás csak az alkalmas technikust javasolja
   await page.getByRole('tab', { name: 'Időpontajánlás' }).click();
   await page.getByRole('button', { name: 'Időpontok keresése' }).click();
-  await expect(page.getByRole('button', { name: 'Lefoglalom' }).first()).toBeVisible();
-  await expect(page.locator('.list-group-item').first()).toContainText('Tóth Tamás');
+  // V1.1: a „Lefoglalom” gombsor helyett napok szerint csoportosított, kijelölhető idősávok (aria-pressed)
+  const slotOptions = page.getByRole('group', { name: 'Ajánlott időpontok' }).locator('button[aria-pressed]');
+  await expect(slotOptions.first()).toBeVisible();
+  await expect(slotOptions.first()).toContainText('Tóth Tamás');
+  await expect(page.getByRole('button', { name: 'Időpont megerősítése' })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/02-munkalap-ajanlas.png`, fullPage: true });
 
   await page.getByRole('button', { name: 'Foglalási link küldése' }).click();
@@ -153,12 +156,13 @@ test('5. A technikus telefonon végigviszi és lezárja a munkát, a PDF letölt
   await page.getByLabel('Belső megjegyzés').fill('BELSŐ: a 2. emeleti érzékelő tartója laza, következő alkalommal cserélni.');
   await page.getByLabel(/Elvégezve/).check();
   await page.screenshot({ path: `${SHOTS}/06-technikus-munkalap-mobil.png`, fullPage: true });
-  await page.getByRole('button', { name: 'Befejezés és lezárás' }).click();
-  await expect(page.getByText(/A kiszállás lezárva/)).toBeVisible();
+  // V1.1: a lezárógomb felirata az eredménytől függ (Elvégezve → „Munkalap lezárása”)
+  await page.getByRole('button', { name: 'Munkalap lezárása' }).click();
+  await expect(page.getByText(/A munkalap lezárva/)).toBeVisible();
 
   // Újratöltés után is megmarad
   await page.reload();
-  await expect(page.getByText(/A kiszállás lezárva/)).toBeVisible();
+  await expect(page.getByText(/A munkalap lezárva/)).toBeVisible();
   await expect(page.getByText('Tűzjelző központ ellenőrzése, 14 érzékelő')).toBeVisible();
 
   const pdf = await pdfTextFromDownload(page, () => page.getByRole('button', { name: 'Munkalap PDF letöltése' }).click());
