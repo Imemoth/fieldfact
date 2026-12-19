@@ -14,6 +14,7 @@ import type {
   Site,
   Skill,
   StaffUser,
+  SyncRun,
   TechnicianProfile,
   Visit,
   VisitOutcome,
@@ -161,4 +162,22 @@ export class AppError extends Error {
   ) {
     super(message);
   }
+}
+
+export interface MinicrmSyncResult {
+  created: number;
+  updated: number;
+  unchanged: number;
+  cancelled: number;
+  locked: number;
+  warnings: string[];
+  errors: string[];
+  skipped?: boolean;
+}
+
+/** MiniCRM Munkalap → FieldFact szinkron (docs/MINICRM-SYNC.md). */
+export abstract class MinicrmSyncApi {
+  abstract runs(): Observable<SyncRun[]>;
+  abstract runSync(projectId?: string): Promise<MinicrmSyncResult>;
+  abstract setPairing(technicianId: string, minicrmUserId: string | null): Promise<void>;
 }

@@ -44,6 +44,8 @@ export interface TechnicianProfile {
   skillIds: string[];
   workingHours: WeeklyHours;
   absences: Absence[];
+  /** MiniCRM felhasználó-azonosító (telepítő-párosítás a szinkronhoz). */
+  minicrmUserId?: string;
 }
 
 export interface Area {
@@ -105,6 +107,18 @@ export interface WorkOrderSnapshot {
   description: string;
 }
 
+/** Külső rendszerből (MiniCRM) szinkronizált munkalap jelölése (docs/MINICRM-SYNC.md). */
+export interface ExternalRef {
+  source: 'minicrm';
+  projectId: string;
+  todoId: string;
+  todoType: string;
+  minicrmUserId: string;
+  deadlineDate: LocalDate | null;
+  url: string;
+  syncedAt?: Date;
+}
+
 export interface WorkOrder {
   id: string;
   number: string;
@@ -125,6 +139,8 @@ export interface WorkOrder {
   createdByName: string;
   completedAt?: Date | null;
   bookingLinkExpiresAt?: Date | null;
+  external?: ExternalRef | null;
+  cancelReason?: string | null;
 }
 
 export interface PreviousVisitSummary {
@@ -170,6 +186,25 @@ export interface DomainEvent {
   at: Date;
   actor: { type: ActorType; uid?: string; name: string };
   message: string;
+}
+
+export interface SyncRun {
+  id: string;
+  trigger: 'schedule' | 'manual' | 'webhook';
+  actorName: string;
+  projectId: string | null;
+  startedAt: Date;
+  finishedAt?: Date;
+  durationMs: number;
+  created: number;
+  updated: number;
+  unchanged: number;
+  cancelled: number;
+  locked: number;
+  projects: number;
+  warnings: string[];
+  errors: string[];
+  ok: boolean;
 }
 
 export interface MailMessage {

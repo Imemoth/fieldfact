@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+import {
+  customerDisplayName,
+  inSyncScope,
+  mapTodo,
+  parseAddress,
+  parseDeadline,
+  planClose,
+  planUpsert,
+  resolveTodoType,
+  suggestPairing,
+  todoDuration,
+  workOrderDocId,
+  type MapContext,
+  type MiniCrmProject,
+  type MiniCrmTodo,
+} from '../src/minicrm';
+import { zonedMs } from '../src/time';
+
+// Anonimizált minta a valós MiniCRM Munkalap szerkezetéből (személyes adat nélkül).
+const project: MiniCrmProject = {
+  Id: '900001',
+  CategoryId: '71',
+  StatusId: '3615',
+  ContactId: '500001',
+  Serial_Number: 'ML-2026/000001',
+  Tema7: '170001',
+  IngatlanCime: '7621 Pécs, Minta utca 1-3',
+  KozpontTipusa2: 'MARK 32',
+  Name: 'X.Y._170001_ Kovács János (személynév – nem vehető át)',
+};
+const PERSONAL_COMMENT = 'Értesítendők:\nMinta Péter +36301234567 minta.peter@example.test';
+const todo: MiniCrmTodo = {
+  Id: '7000001',
+  Status: 'Open',
+  Deadline: '2027-01-12 08:00:00',
+  UserId: '149663',
+  Type: '827',
+  Duration: '120',
+  Comment: PERSONAL_COMMENT,
+};
+const ctx = (paired = true, contact: MapContext['contact'] = { Type: 'Business', Name: 'Minta Iskola Kft.' }): MapContext => ({
+  contact,
+  technicianFor: (id) => (paired && id === '149663' ? { id: 'tech-1', name: 'Teszt Technikus' } : null),
+  minicrmUrl: 'https://r3.minicrm.hu/77784/#Project-71/900001',
+});
+
+describe('MiniCRM leképezés', () => {
+  it('hatókör: csak 71-es kategória, „Telepítőhöz rendelve” státusz', () => {
+    expect(inSyncScope({ CategoryId: '71', StatusId: '3615' })).toBe(true);
+    expect(inSyncScope({ CategoryId: '71', StatusId: '3616' })).toBe(false); // GPS-ág
+    expect(inSyncScope({ CategoryId: '73', StatusId: '3615' })).toBe(false);
+  });
+
+  it('teendőtípus id és név alapján, adminisztratív típus kimarad', () => {
+    expect(resolveTodoType('827')).toEqual({ id: '827', name: 'Javítás' });
+    expect(resolveTodoType('karbantartás')).toEqual({ id: '826', name: 'Karbantartás' });
+    expect(resolveTodoType('868')).toBeNull(); // Számlázandó munkalap
+  });
+
+  it('cím bontása', () => {
+    expect(parseAddress('7621 Pécs, Papnövelde utca 1-3')).toEqual({ postalCode: '7621', city: 'Pécs', street: 'Papnövelde utca 1-3' });
+    expect(parseAddress('2120 Dunakeszi Pallag utca 9.')).toEqual({ postalCode: '2120', city: 'Dunakeszi', street: 'Pallag utca 9.' });
+    expect(parseAddress(null)).toEqual({ postalCode: '', city: '', street: '' });
+  });
+
+  it('határidő: 23:59 = csak határnap', () => {
+    expect(parseDeadline('2026-07-06 08:00:00')).toEqual({ date: '2026-07-06', time: '08:00', dateOnly: false });
+    expect(parseDeadline('2026-07-06 23:59:00')?.dateOnly).toBe(true);
+    expect(parseDeadline('0000-00-00 00:00:00')).toBeNull();
+  });
+
+  it('időtartam: alapérték és korlátok', () => {
+    expect(todoDuration({ Id: 1, Duration: '0' })).toBe(120);
+    expect(todoDuration({ Id: 1, Duration: '180' })).toBe(180);
+    expect(todoDuration({ Id: 1, Duration: '5000' })).toBe(600);
+  });
+
+  it('párosított telepítő + konkrét időpont → ütemezett kiszállás', () => {
+    const job = mapTodo(project, todo, ctx())!;
+    expect(job.workOrderId).toBe(workOrderDocId('900001', '7000001'));
+    expect(job.technician).toEqual({ id: 'tech-1', name: 'Teszt Technikus' });
+    expect(job.schedule).toEqual({ start: zonedMs('2027-01-12', '08:00'), end: zonedMs('2027-01-12', '10:00') });
+    expect(job.site).toMatchObject({ postalCode: '7621', city: 'Pécs', street: 'Minta utca 1-3' });
+    expect(job.customer.name).toBe('Minta Iskola Kft.');
+  });
+
+  it('nincs személyes adat: megjegyzés, munkalapnév, magánszemély neve nem kerül át', () => {
+    const job = mapTodo(project, todo, ctx(true, { Type: 'Person', Name: 'Kovács János' }))!;
+    const all = JSON.stringify(job);
+    expect(all).not.toContain('Minta Péter');
+    expect(all).not.toContain('+3630');
+    expect(all).not.toContain('@example.test');
+    expect(all).not.toContain('Kovács János');
+    expect(job.customer.name).toBe('Magánszemély (MiniCRM ügyfél #500001)');
+    expect(job.description).toContain('MiniCRM munkalap: #900001 (ML-2026/000001)');
+  });
+
+  it('párosítatlan telepítő vagy csak határnap → ütemezésre vár', () => {
+    expect(mapTodo(project, todo, ctx(false))!.schedule).toBeNull();
+    expect(mapTodo(project, { ...todo, Deadline: '2027-01-12 23:59:00' }, ctx())!.schedule).toBeNull();
+  });
+
+  it('lezárt vagy nem terepi teendő → nincs munkalap', () => {
+    expect(mapTodo(project, { ...todo, Status: 'Closed' }, ctx())).toBeNull();
+    expect(mapTodo(project, { ...todo, Type: '868' }, ctx())).toBeNull();
+  });
+
+  it('determinisztikus hash: azonos bemenet azonos, változás eltérő', () => {
+    const a = mapTodo(project, todo, ctx())!;
+    expect(mapTodo(project, todo, ctx())!.hash).toBe(a.hash);
+    expect(mapTodo(project, { ...todo, Deadline: '2027-01-13 08:00:00' }, ctx())!.hash).not.toBe(a.hash);
+    // A (nem átvett) megjegyzés változása nem okoz frissítést.
+    expect(mapTodo(project, { ...todo, Comment: 'más' }, ctx())!.hash).toBe(a.hash);
+  });
+
+  it('döntések: létrehozás, változatlan, frissítés, zárolt; lezárás', () => {
+    const job = mapTodo(project, todo, ctx())!;
+    expect(planUpsert(null, job)).toBe('create');
+    expect(planUpsert({ status: 'scheduled', hash: job.hash }, job)).toBe('unchanged');
+    expect(planUpsert({ status: 'scheduled', hash: 'x' }, job)).toBe('update');
+    expect(planUpsert({ status: 'in_progress', hash: 'x' }, job)).toBe('locked');
+    expect(planClose({ status: 'scheduled' })).toBe('cancel');
+    expect(planClose({ status: 'in_progress' })).toBe('locked');
+    expect(planClose({ status: 'completed' })).toBe('noop');
+  });
+
+  it('ügyfélnév: cég igen, magánszemély nem', () => {
+    expect(customerDisplayName({ Type: 'Business', Name: 'ABC Kft.' }, '1')).toBe('ABC Kft.');
+    expect(customerDisplayName(null, '2')).toBe('Magánszemély (MiniCRM ügyfél #2)');
+  });
+
+  it('párosítási javaslat e-mail, majd ékezetfüggetlen név alapján', () => {
+    const res = suggestPairing(
+      [
+        { minicrmUserId: '1', name: 'Kovács Kristóf', email: 'KK@example.test' },
+        { minicrmUserId: '2', name: 'Tóth Tamás', email: '' },
+        { minicrmUserId: '3', name: 'Senki Sándor', email: '' },
+      ],
+      [
+        { id: 'a', displayName: 'Valaki', email: 'kk@example.test' },
+        { id: 'b', displayName: 'Toth  Tamas' },
+      ],
+    );
+    expect(res.map((r) => [r.technicianId, r.by])).toEqual([
+      ['a', 'email'],
+      ['b', 'name'],
+      [null, null],
+    ]);
+  });
+});

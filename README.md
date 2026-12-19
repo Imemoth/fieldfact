@@ -118,6 +118,7 @@ docs/        termék, folyamatok, domain, architektúra, UX, döntések, száll�
 - [docs/V1.1-PLAN.md](docs/V1.1-PLAN.md): V1.1 terv
 - [docs/V1.1-REPORT.md](docs/V1.1-REPORT.md): V1.1 beszámoló, ötperces demó, bizonyítékok
 - [docs/V1.1-IPHONE-CHECKLIST.md](docs/V1.1-IPHONE-CHECKLIST.md): kézi próba valódi iPhone Safarin (még nem futott)
+- [docs/MINICRM-SYNC.md](docs/MINICRM-SYNC.md): MiniCRM Munkalap → FieldFact szinkron (hatókör, leképezés, adatvédelem, párosítás, webhook)
 
 ## Csak helyben működő részek
 

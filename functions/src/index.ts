@@ -11,3 +11,4 @@ export { suggestSlots, scheduleVisit, cancelVisit } from './scheduling';
 export { startVisit, completeVisit, getWorkOrderPdf } from './fieldwork';
 export { publicLinkContext, publicLinkSlots, publicLinkBook, publicLinkCancel } from './publicLink';
 export { devMailbox } from './devMailbox';
+export { runMinicrmSync, minicrmScheduledSync, minicrmWebhook, setMinicrmPairing } from './minicrmSync';

@@ -72,6 +72,7 @@ export class SidebarComponent {
     { path: '/objektumok', label: 'Objektumok', icon: 'bi-stack', show: () => this.session.has('dispatcher') },
     { path: '/technikusok', label: 'Technikusok', icon: 'bi-person-gear', show: () => this.session.has('dispatcher', 'admin') },
     { path: '/feladataim', label: 'Feladataim', icon: 'bi-list-check', show: () => this.session.has('technician') },
+    { path: '/admin/minicrm', label: 'MiniCRM szinkron', icon: 'bi-arrow-repeat', show: () => this.session.has('admin', 'dispatcher') },
     { path: '/admin/munkatarsak', label: 'Munkatársak', icon: 'bi-person-lines-fill', show: () => this.session.has('admin') },
     { path: '/fejleszto/levelek', label: 'Levélnézet (teszt)', icon: 'bi-envelope-paper', show: () => this.mailbox.enabled },
   ];

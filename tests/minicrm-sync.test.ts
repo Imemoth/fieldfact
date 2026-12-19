@@ -1,0 +1,167 @@
+/** MiniCRM Munkalap → FieldFact szinkron (docs/MINICRM-SYNC.md), hamis MiniCRM szerverrel. */
+import type { Server } from 'node:http';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { demoState, startFakeMiniCrm, type FakeState } from '../scripts/fake-minicrm';
+import { workOrderDocId } from '../shared/src/minicrm';
+import { zonedMs } from '../shared/src/time';
+import { EMAIL, adminDb, capacityOf, cleanupClients, client, errorCode, reseed, workday, type Client } from './helpers';
+
+let admin: Client;
+let dispatcher: Client;
+let kovacs: Client;
+let toth: Client;
+let server: Server;
+let state: FakeState;
+const day = workday(3);
+const WEBHOOK = 'http://127.0.0.1:5001/demo-fieldfact/europe-central2/minicrmWebhook';
+const wo = async (p: string, t: string) => (await adminDb.collection('workOrders').doc(workOrderDocId(p, t)).get()).data();
+type Summary = { created: number; updated: number; unchanged: number; cancelled: number; locked: number; warnings: string[]; errors: string[]; runId: string };
+const sync = (c: Client = dispatcher, data: Record<string, unknown> = {}) => c.call<Summary>('runMinicrmSync', data);
+
+beforeAll(async () => {
+  await reseed();
+  state = demoState({ day });
+  server = await startFakeMiniCrm(state);
+  admin = await client(EMAIL.admin);
+  dispatcher = await client(EMAIL.dispatcher);
+  kovacs = await client(EMAIL.kovacs);
+  toth = await client(EMAIL.toth);
+});
+afterAll(async () => {
+  await cleanupClients();
+  await new Promise((r) => server.close(r));
+});
+
+describe('MiniCRM szinkron', () => {
+  it('párosítás: csak admin; azonos MiniCRM felhasználó nem párosítható kétszer', async () => {
+    expect(await errorCode(dispatcher.call('setMinicrmPairing', { technicianId: 'u-kovacs', minicrmUserId: '149663' }))).toBe('PERMISSION_DENIED');
+    await admin.call('setMinicrmPairing', { technicianId: 'u-kovacs', minicrmUserId: '149663' });
+    expect(await errorCode(admin.call('setMinicrmPairing', { technicianId: 'u-toth', minicrmUserId: '149663' }))).toBe('ALREADY_EXISTS');
+    expect(await errorCode(admin.call('setMinicrmPairing', { technicianId: 'u-toth', minicrmUserId: 'abc' }))).toBe('VALIDATION');
+    expect((await adminDb.collection('technicians').doc('u-kovacs').get()).data()!.minicrmUserId).toBe('149663');
+  });
+
+  it('technikus nem indíthat szinkront', async () => {
+    expect(await errorCode(toth.call('runMinicrmSync', {}))).toBe('PERMISSION_DENIED');
+  });
+
+  it('első futás: terepi teendők munkalappá válnak, GPS-ág és adminisztratív teendő kimarad', async () => {
+    const s = await sync();
+    expect(s.errors).toEqual([]);
+    expect(s.created).toBe(2);
+    const a = (await wo('900001', '7000001'))!;
+    expect(a.status).toBe('scheduled');
+    expect(a.activeTechnicianId).toBe('u-kovacs');
+    expect(a.activeVisitStart.toMillis()).toBe(zonedMs(day, '08:00'));
+    expect(a.external).toMatchObject({ source: 'minicrm', projectId: '900001', todoId: '7000001', todoType: 'Javítás' });
+    const v = (await adminDb.collection('visits').doc(a.activeVisitId).get()).data()!;
+    expect(v.end.toMillis() - v.start.toMillis()).toBe(120 * 60_000);
+    expect((await capacityOf('u-kovacs', day)).map((b) => b.visitId)).toContain(a.activeVisitId);
+    // párosítatlan felhasználó + csak határnap → ütemezésre vár, figyelmeztetéssel
+    const b = (await wo('900002', '7000002'))!;
+    expect(b.status).toBe('unscheduled');
+    expect(s.warnings.join(' ')).toContain('Párosítatlan MiniCRM felhasználó #999999');
+    expect(await wo('900003', '7000003')).toBeUndefined(); // Számlázandó munkalap típus
+    expect(await wo('900004', '7000004')).toBeUndefined(); // GPS-ág
+    const run = (await adminDb.collection('syncRuns').doc(s.runId).get()).data()!;
+    expect(run).toMatchObject({ trigger: 'manual', created: 2, ok: true });
+  });
+
+  it('személyes adat nem kerül át, és ügyfélnek nem megy levél', async () => {
+    const docs = [
+      ...(await adminDb.collection('workOrders').where('external.source', '==', 'minicrm').get()).docs,
+      ...(await adminDb.collection('visits').where('source', '==', 'minicrm').get()).docs,
+      ...(await adminDb.collection('customers').where('source', '==', 'minicrm').get()).docs,
+      ...(await adminDb.collection('sites').where('source', '==', 'minicrm').get()).docs,
+    ];
+    const all = JSON.stringify(docs.map((d) => d.data()));
+    for (const bad of ['Minta Péter', '+3630', 'example.test', 'Teszt Személynév', 'Teszt Magánszemély']) expect(all).not.toContain(bad);
+    expect(all).toContain('Minta Oktatási Központ Kft.'); // cégnév átkerül
+    expect(all).toContain('Magánszemély (MiniCRM ügyfél #500002)');
+    expect((await adminDb.collection('mail').where('workOrderId', '==', workOrderDocId('900001', '7000001')).get()).size).toBe(0);
+  });
+
+  it('ismételt futás nem duplikál (azonos azonosító, változatlan tartalom)', async () => {
+    const before = (await adminDb.collection('workOrders').where('external.source', '==', 'minicrm').get()).size;
+    const s = await sync();
+    expect(s).toMatchObject({ created: 0, updated: 0, unchanged: 2 });
+    expect((await adminDb.collection('workOrders').where('external.source', '==', 'minicrm').get()).size).toBe(before);
+  });
+
+  it('időpont-módosítás a MiniCRM-ben → a kiszállás átkerül, a kapacitás követi', async () => {
+    state.projects.get('900001')!.todos[0].Deadline = `${day} 11:00:00`;
+    const s = await sync();
+    expect(s.updated).toBe(1);
+    const a = (await wo('900001', '7000001'))!;
+    expect(a.activeVisitStart.toMillis()).toBe(zonedMs(day, '11:00'));
+    expect((await capacityOf('u-kovacs', day)).find((b) => b.visitId === a.activeVisitId)!.start).toBe(zonedMs(day, '11:00'));
+  });
+
+  it('párosítás után a korábban várakozó munka beütemeződik', async () => {
+    await admin.call('setMinicrmPairing', { technicianId: 'u-toth', minicrmUserId: '999999' });
+    state.projects.get('900002')!.todos[0].Deadline = `${day} 13:00:00`;
+    await sync();
+    const b = (await wo('900002', '7000002'))!;
+    expect(b).toMatchObject({ status: 'scheduled', activeTechnicianId: 'u-toth' });
+    const v = (await adminDb.collection('visits').doc(b.activeVisitId).get()).data()!;
+    expect(v.end.toMillis() - v.start.toMillis()).toBe(180 * 60_000);
+  });
+
+  it('a technikus látja és elvégezheti; lezáráskor nem megy ügyféllevél; a szinkron utána nem írja felül', async () => {
+    const a = (await wo('900001', '7000001'))!;
+    await kovacs.call('startVisit', { visitId: a.activeVisitId });
+    await kovacs.call('completeVisit', { visitId: a.activeVisitId, workDone: 'Érzékelő cserélve.', outcome: 'done' });
+    expect((await wo('900001', '7000001'))!.status).toBe('completed');
+    expect((await adminDb.collection('mail').where('workOrderId', '==', workOrderDocId('900001', '7000001')).get()).size).toBe(0);
+    state.projects.get('900001')!.todos[0].Deadline = `${day} 14:00:00`;
+    const s = await sync();
+    expect(s.locked).toBe(1);
+    expect((await wo('900001', '7000001'))!.status).toBe('completed');
+  });
+
+  it('foglalási link nem küldhető szinkronizált munkalaphoz', async () => {
+    expect(await errorCode(dispatcher.call('sendBookingLink', { workOrderId: workOrderDocId('900002', '7000002') }))).toBe('VALIDATION');
+  });
+
+  it('teendő lezárása a MiniCRM-ben → a munkalap visszavonva, a kapacitás felszabadul', async () => {
+    const b = (await wo('900002', '7000002'))!;
+    state.projects.get('900002')!.todos[0].Status = 'Closed';
+    const s = await sync();
+    expect(s.cancelled).toBe(1);
+    expect((await wo('900002', '7000002'))!.status).toBe('cancelled');
+    expect((await capacityOf('u-toth', day)).map((x) => x.visitId)).not.toContain(b.activeVisitId);
+    expect((await adminDb.collection('visits').doc(b.activeVisitId).get()).data()!.status).toBe('cancelled');
+  });
+
+  it('újranyitott teendő visszaállítja a munkalapot (nem hoz létre újat)', async () => {
+    state.projects.get('900002')!.todos[0].Status = 'Open';
+    const s = await sync();
+    expect(s.created).toBe(0);
+    expect((await wo('900002', '7000002'))!.status).toBe('scheduled');
+  });
+
+  it('adatlap kikerül a „Telepítőhöz rendelve” státuszból → a nem elkezdett munka visszavonva', async () => {
+    state.projects.get('900002')!.StatusId = '4041';
+    const s = await sync();
+    expect(s.cancelled).toBe(1);
+    expect((await wo('900002', '7000002'))!.cancelReason).toContain('kikerült');
+  });
+
+  it('webhook (Make.com / MiniCRM formátum): token nélkül 401, helyes tokennel egy adatlap szinkronja', async () => {
+    state.projects.set('900005', { ...state.projects.get('900003')!, Id: '900005', StatusId: '3615', todos: [{ Id: '7000005', Status: 'Open', Deadline: `${day} 15:00:00`, UserId: '149663', Type: '1049', Duration: '240', Comment: 'x' }] });
+    const payload = { Id: '900005', Type: 'Project', Data: { Id: '900005', CategoryId: '71', StatusId: '3615', ContactId: '500001', IngatlanCime: '2120 Dunakeszi, Próba utca 9', Tema7: '170005', Name: 'Személynév' } };
+    const bad = await fetch(`${WEBHOOK}?token=rossz`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    expect(bad.status).toBe(401);
+    const other = await fetch(WEBHOOK, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-FieldFact-Token': 'demo-webhook-token' }, body: JSON.stringify({ Id: '1', Data: { Id: '1', CategoryId: '73' } }) });
+    expect((await other.json()).ignored).toBeTruthy();
+    const ok = await fetch(`${WEBHOOK}?token=demo-webhook-token`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    expect(ok.status).toBe(200);
+    const body = await ok.json();
+    expect(body.created).toBe(1);
+    const w = (await wo('900005', '7000005'))!;
+    expect(w).toMatchObject({ status: 'scheduled', activeTechnicianId: 'u-kovacs' });
+    expect(JSON.stringify(w)).not.toContain('Személynév');
+    // a MiniCRM-be semmi nem ír
+    expect(state.requests.every((r) => r.startsWith('GET '))).toBe(true);
+  });
+});

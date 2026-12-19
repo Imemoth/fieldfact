@@ -153,6 +153,7 @@ export const sendBookingLink = callable<{ workOrderId: string }, { expiresAt: nu
     const wo = (await tx.get(ref)).data();
     if (!wo) fail('NOT_FOUND');
     if (!canPerform(wo.status, 'sendLink')) fail('INVALID_STATE');
+    if (wo.external?.source === 'minicrm' || !wo.snapshot?.contactEmail) fail('VALIDATION', 'Ehhez a munkalaphoz nincs ügyfél e-mail-cím (MiniCRM-ből szinkronizálva), foglalási link nem küldhető.');
     const activeStart = wo.activeVisitStart ? wo.activeVisitStart.toMillis() : 0;
     const exp = Math.max(linkExpiry(Date.now()), activeStart);
     const doRevoke = await revokeLinks(tx, id);

@@ -43,11 +43,15 @@ interface TimelineItem {
         @let w = wo()!;
         <ff-page-header [title]="'Munkalap ' + w.number" backLink="/szervezes" backLabel="Naptár">
           <ff-status ffHeaderBadge [status]="w.status" />
+          @if (w.external) { <span ffHeaderBadge class="badge text-bg-info ms-1" title="A munkalap a MiniCRM-ből szinkronizálódik; a változásokat a MiniCRM-ben kell rögzíteni.">MiniCRM · #{{ w.external.projectId }}</span> }
           <p ffHeaderMeta class="ff-page-desc">{{ w.snapshot.serviceName }} · {{ w.snapshot.customerName }} · {{ w.snapshot.siteName }}</p>
-          @if (canPerform(w.status, 'sendLink')) {
+          @if (w.external) {
+            <a class="btn btn-ff" [href]="w.external.url" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Megnyitás a MiniCRM-ben</a>
+          }
+          @if (canPerform(w.status, 'sendLink') && !w.external) {
             <button type="button" class="btn btn-mint" (click)="sendLink()" [disabled]="busy()"><i class="bi bi-send me-1" aria-hidden="true"></i>{{ w.bookingLinkExpiresAt ? 'Új foglalási link küldése' : 'Foglalási link küldése' }}</button>
           }
-          @if (w.bookingLinkExpiresAt && canPerform(w.status, 'sendLink')) {
+          @if (w.bookingLinkExpiresAt && canPerform(w.status, 'sendLink') && !w.external) {
             <button type="button" class="btn btn-ff" (click)="revokeLink()" [disabled]="busy()">Link visszavonása</button>
           }
           @if (hasCompletedVisit()) {
@@ -81,8 +85,13 @@ interface TimelineItem {
               </section>
               <section class="ff-card" aria-labelledby="g-contact">
                 <h2 id="g-contact" class="ff-group-title"><i class="bi bi-person-lines-fill" aria-hidden="true"></i>Kapcsolattartó</h2>
+                @if (w.external) {
+                  <p class="small ff-muted mb-0">MiniCRM-ből szinkronizált munka: a kapcsolattartó adatai nem kerülnek át (személyes adat). Ügyféllevél nem megy ki. A részletek a MiniCRM-ben: {{ w.external.todoType }}, határnap: {{ w.external.deadlineDate || '–' }}.</p>
+                  @if (w.cancelReason) { <div class="ff-callout small mt-2">{{ w.cancelReason }}</div> }
+                } @else {
                 <div class="fw-semibold">{{ w.snapshot.contactName }}</div>
                 <div class="small text-break">{{ w.snapshot.contactEmail }}</div>
+                }
                 @if (w.snapshot.contactPhone) { <div class="small"><a [href]="'tel:' + w.snapshot.contactPhone.replaceAll(' ', '')">{{ w.snapshot.contactPhone }}</a></div> }
               </section>
               <section class="ff-card" aria-labelledby="g-task">
@@ -259,7 +268,7 @@ export class WorkOrderDetailPage {
       case 'in_progress':
         return { title: 'A munka folyamatban', text: 'A technikus a helyszínen dolgozik; a lezárást ő végzi.', icon: 'bi-tools', tone: 'wait' };
       case 'completed':
-        return { title: 'A munkalap lezárva', text: 'Az ügyfélpéldányt e-mailben elküldtük. A PDF fent letölthető.', icon: 'bi-check2-circle', tone: 'done' };
+        return { title: 'A munkalap lezárva', text: w.external ? 'MiniCRM-ből szinkronizált munka: ügyféllevél nem ment ki. A PDF fent letölthető.' : 'Az ügyfélpéldányt e-mailben elküldtük. A PDF fent letölthető.', icon: 'bi-check2-circle', tone: 'done' };
       default:
         return { title: 'A munkalap visszavonva', text: 'Ehhez a munkalaphoz nincs további teendő.', icon: 'bi-x-circle', tone: 'done' };
     }
@@ -267,7 +276,7 @@ export class WorkOrderDetailPage {
   protected readonly hasCompletedVisit = computed(() => this.visits().some((v) => v.status === 'completed'));
   protected readonly canEdit = computed(() => {
     const w = this.wo();
-    return !!w && canPerform(w.status, 'edit');
+    return !!w && !w.external && canPerform(w.status, 'edit');
   });
 
   constructor() {

@@ -22,6 +22,7 @@ export const routes: Routes = [
   { path: 'feladataim', title: 'Feladataim – FieldFact', canActivate: [requireRoles('technician')], loadComponent: () => import('./features/field/my-tasks.page').then((m) => m.MyTasksPage) },
   { path: 'feladataim/:id', title: 'Kiszállás – FieldFact', canActivate: [requireRoles('technician')], loadComponent: () => import('./features/field/visit.page').then((m) => m.VisitPage) },
   { path: 'admin/munkatarsak', title: 'Munkatársak – FieldFact', canActivate: [requireRoles('admin')], loadComponent: () => import('./features/admin/staff.page').then((m) => m.StaffPage) },
+  { path: 'admin/minicrm', title: 'MiniCRM szinkron – FieldFact', canActivate: [requireRoles('admin', 'dispatcher')], loadComponent: () => import('./features/admin/minicrm.page').then((m) => m.MinicrmPage) },
   { path: 'admin/beallitasok', title: 'Beállítások – FieldFact', canActivate: [requireRoles('admin')], loadComponent: () => import('./features/admin/settings.page').then((m) => m.SettingsPage) },
   { path: '**', title: 'Nincs ilyen oldal – FieldFact', loadComponent: () => import('./features/auth/no-access.page').then((m) => m.NoAccessPage) },
 ];

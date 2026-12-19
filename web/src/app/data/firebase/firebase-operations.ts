@@ -1,7 +1,11 @@
 import { Injectable } from '@angular/core';
 import { httpsCallable } from 'firebase/functions';
+import { collection, limit, orderBy, query } from 'firebase/firestore';
+import type { Observable } from 'rxjs';
+import type { SyncRun } from '@shared';
+import { watchQuery } from './convert';
 import { environment } from '../../../environments/environment';
-import { DevMailboxApi, OperationsApi, PublicBookingApi, type DevMail, type DevMailSummary, type PublicBookingContext, type SuggestedSlotDto } from '../../core/ports';
+import { DevMailboxApi, MinicrmSyncApi, OperationsApi, PublicBookingApi, type MinicrmSyncResult, type DevMail, type DevMailSummary, type PublicBookingContext, type SuggestedSlotDto } from '../../core/ports';
 import { toAppError } from '../../core/errors';
 import type { Role, VisitOutcome, WeeklyHours } from '@shared';
 import { emulatorHost, firebase } from './firebase-app';
@@ -104,5 +108,18 @@ export class EmulatorDevMailboxApi extends DevMailboxApi {
     const r = await fetch(`${this.url()}?id=${encodeURIComponent(id)}`);
     if (!r.ok) throw toAppError({ code: 'unavailable' });
     return r.json();
+  }
+}
+
+@Injectable()
+export class FirebaseMinicrmSyncApi extends MinicrmSyncApi {
+  runs(): Observable<SyncRun[]> {
+    return watchQuery<SyncRun>(query(collection(firebase().db, 'syncRuns'), orderBy('startedAt', 'desc'), limit(20)));
+  }
+  runSync(projectId?: string) {
+    return call<MinicrmSyncResult>('runMinicrmSync', projectId ? { projectId } : {});
+  }
+  async setPairing(technicianId: string, minicrmUserId: string | null) {
+    await call('setMinicrmPairing', { technicianId, minicrmUserId });
   }
 }

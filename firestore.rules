@@ -113,5 +113,11 @@ service cloud.firestore {
     match /bookingLinks/{id} { allow read, write: if false; }
     match /mail/{id} { allow read, write: if false; }
     match /counters/{id} { allow read, write: if false; }
+    // ---- MiniCRM szinkron (docs/MINICRM-SYNC.md): napló olvasható, írás csak Functionsből ----
+    match /syncRuns/{id} {
+      allow read: if isAdmin() || isDispatcher();
+      allow write: if false;
+    }
+    match /syncState/{id} { allow read, write: if false; }
   }
 }

@@ -42,6 +42,8 @@ ${m.action ? `<p style="margin:20px 0"><a href="${esc(m.action.url)}" style="bac
 
 /** Levél sorba állítása a `mail` kollekcióba (D-11). */
 export function queueMail(tx: Transaction | null, m: MailInput): void | Promise<unknown> {
+  // Címzett nélkül nincs levél (pl. MiniCRM-ből szinkronizált munka: személyes adat nem kerül át).
+  if (!m.to) return;
   const { text, html } = renderMail(m);
   const doc: Record<string, unknown> = {
     kind: m.kind,

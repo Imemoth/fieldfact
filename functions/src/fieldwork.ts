@@ -94,7 +94,7 @@ export const completeVisit = callable<
     return { workOrderId: v.workOrderId as string, nextStatus };
   });
 
-  if (result.nextStatus === 'completed') {
+  if (result.nextStatus === 'completed' && (await col.workOrders().doc(result.workOrderId).get()).data()?.snapshot?.contactEmail) {
     // A lezárási értesítő PDF-melléklettel (ügyfélpéldány). A tranzakció után készül.
     const { pdf, wo, filename } = await buildWorkOrderPdf(result.workOrderId, 'customer');
     await queueMail(null, {

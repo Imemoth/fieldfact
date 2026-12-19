@@ -7,3 +7,4 @@ export * from './text';
 export * from './scheduling';
 export * from './links';
 export * from './load';
+export * from './minicrm';
