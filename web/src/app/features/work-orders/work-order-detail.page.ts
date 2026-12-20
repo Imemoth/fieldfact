@@ -81,6 +81,7 @@ interface TimelineItem {
                 <h2 id="g-site" class="ff-group-title"><i class="bi bi-geo-alt" aria-hidden="true"></i>Helyszín</h2>
                 <div class="fw-semibold"><a [routerLink]="['/objektumok', w.siteId]">{{ w.snapshot.siteName }}</a></div>
                 <div class="small">{{ w.snapshot.siteAddress }}</div>
+                <ff-map-link [address]="w.snapshot.siteAddress" />
                 <div class="small ff-muted">Ügyfél: <a [routerLink]="['/ugyfelek', w.customerId]">{{ w.snapshot.customerName }}</a></div>
                 @if (w.snapshot.accessNotes) { <div class="ff-callout small mt-2"><strong>Bejutás:</strong> {{ w.snapshot.accessNotes }}</div> }
               </section>

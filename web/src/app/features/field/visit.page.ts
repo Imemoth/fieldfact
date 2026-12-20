@@ -33,6 +33,7 @@ import { UI, downloadBlob } from '../../ui/ui';
           <h2 id="v-site" class="ff-group-title"><i class="bi bi-geo-alt" aria-hidden="true"></i>Helyszín</h2>
           <div class="fw-semibold fs-5">{{ v.snapshot.siteName }}</div>
           <div>{{ v.snapshot.siteAddress }}</div>
+          <ff-map-link [address]="v.snapshot.siteAddress" [navigate]="true" />
           @if (v.snapshot.accessNotes) { <div class="ff-callout mt-2"><strong>Bejutás:</strong> {{ v.snapshot.accessNotes }}</div> }
         </section>
         <section class="ff-card mb-3" aria-labelledby="v-contact">

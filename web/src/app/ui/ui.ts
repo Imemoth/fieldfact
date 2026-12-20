@@ -76,7 +76,9 @@ export class HuRangePipe implements PipeTransform {
   }
 }
 
-export const UI = [LoadingComponent, EmptyComponent, ErrorComponent, StatusBadgeComponent, HuDatePipe, HuTimePipe, HuDateTimePipe, HuRangePipe];
+export { MapLinkComponent } from './map-link.component';
+import { MapLinkComponent } from './map-link.component';
+export const UI = [MapLinkComponent, LoadingComponent, EmptyComponent, ErrorComponent, StatusBadgeComponent, HuDatePipe, HuTimePipe, HuDateTimePipe, HuRangePipe];
 
 /** Fájl letöltése a böngészőben. */
 export function downloadBlob(blob: Blob, filename: string) {
