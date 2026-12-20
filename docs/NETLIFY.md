@@ -83,6 +83,7 @@ levelét (Spark csomagon is ingyenes).
 | `MINICRM_BACKGROUND_URL` | `https://<netlify-projekt>.netlify.app/.netlify/functions/minicrm-sync-background` |
 | `MINICRM_SYNC_ENABLED` | `true`, ha mehet a napi egyeztetés (a kezdeti betöltés és ellenőrzés után) |
 | `MINICRM_CONCURRENCY` | (opcionális) párhuzamos adatlapok a háttérfutásban, alap: 4 |
+| `NODE_OPTIONS` | `--experimental-require-module` – **kötelező**: a Netlify Lambda-futtatókörnyezete alapból nem engedi ESM-csomag `require()`-ját (jwks-rsa → jose, pdfkit → fontkit), enélkül minden függvény `ERR_REQUIRE_ESM` hibával indul. |
 
 Véletlen token előállítása: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 
