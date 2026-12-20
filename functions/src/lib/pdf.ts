@@ -1,20 +1,24 @@
 /** Munkalap PDF (D-12): pdfmake + beágyazott Roboto (magyar ékezetek). */
-import pdfmake from 'pdfmake';
 import type { TDocumentDefinitions, Content } from 'pdfmake/interfaces';
 import { VISIT_OUTCOME_LABELS, VISIT_STATUS_LABELS, WORK_ORDER_STATUS_LABELS } from '../../../shared/src/status';
 import { formatDateTimeHu, formatRangeHu } from '../../../shared/src/time';
 import type { VisitOutcome, VisitStatus, WorkOrderStatus } from '../../../shared/src/model';
 
-// ESM és CommonJS csomagolásban is működik (Firebase: cjs, Netlify: esm); a pdfmake külső modul marad.
-import Roboto from 'pdfmake/fonts/Roboto.js';
-let fontsReady = false;
-function ensureFonts() {
-  if (fontsReady) return;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const pm = pdfmake as any;
-  pm.addFonts(Roboto);
-  pm.setUrlAccessPolicy?.(() => false);
-  fontsReady = true;
+// A pdfmake (és a pdfkit/fontkit lánc) csak PDF-készítéskor töltődik be: a Netlify Lambda (Node 22) nem tud
+// require()-rel ESM-csomagot betölteni, így egy felső szintű import minden függvényt elrontana indításkor.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let pdfmakeReady: Promise<any> | null = null;
+function loadPdfmake() {
+  pdfmakeReady ??= (async () => {
+    const [pmMod, robotoMod] = await Promise.all([import('pdfmake'), import('pdfmake/fonts/Roboto.js')]);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const pm = ((pmMod as any).default ?? pmMod) as any;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    pm.addFonts((robotoMod as any).default ?? robotoMod);
+    pm.setUrlAccessPolicy?.(() => false);
+    return pm;
+  })();
+  return pdfmakeReady;
 }
 
 export type PdfVariant = 'customer' | 'internal';
@@ -127,8 +131,7 @@ export function buildPdfDefinition(wo: PdfWorkOrder, visits: PdfVisit[], variant
 }
 
 export async function renderPdf(def: TDocumentDefinitions): Promise<Buffer> {
-  ensureFonts();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const doc = (pdfmake as any).createPdf(def);
+  const pm = await loadPdfmake();
+  const doc = pm.createPdf(def);
   return doc.getBuffer();
 }

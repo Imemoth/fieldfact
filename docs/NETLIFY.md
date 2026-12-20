@@ -83,7 +83,6 @@ levelét (Spark csomagon is ingyenes).
 | `MINICRM_BACKGROUND_URL` | `https://<netlify-projekt>.netlify.app/.netlify/functions/minicrm-sync-background` |
 | `MINICRM_SYNC_ENABLED` | `true`, ha mehet a napi egyeztetés (a kezdeti betöltés és ellenőrzés után) |
 | `MINICRM_CONCURRENCY` | (opcionális) párhuzamos adatlapok a háttérfutásban, alap: 4 |
-| `NODE_OPTIONS` | `--experimental-require-module` – **kötelező**: a Netlify Lambda-futtatókörnyezete alapból nem engedi ESM-csomag `require()`-ját (jwks-rsa → jose, pdfkit → fontkit), enélkül minden függvény `ERR_REQUIRE_ESM` hibával indul. |
 
 Véletlen token előállítása: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 
@@ -109,3 +108,12 @@ a „Telepítőhöz rendelve” státuszból). Eseményenként +1 Make-művelet.
   `httpsCallableFromURL` hívásával, CORS, kikapcsolt műveletek, levél helyetti jelszólink, webhook, háttérszinkron, ütemező.
 - A Netlify-csomagolás próbája: `@netlify/zip-it-and-ship-it` a `netlify/functions` mappára; a kicsomagolt `api`
   függvény az emulátor ellen hívva (javaslat, PDF, jogosultsághiba) – lásd a beszámolót.
+
+## ESM-csomagok a Netlify Lambdán
+
+A Netlify Lambda-futtatókörnyezete (Node 22) nem tud `require()`-rel ESM-csomagot betölteni, és a `NODE_OPTIONS` változó itt nem hat. Ezért:
+
+- `netlify/package.json` `overrides`: `jwks-rsa` ^3.2.0 (a 4.x a csak ESM `jose` 6-ot húzza be a firebase-admin hitelesítésébe);
+- `functions/src/lib/pdf.ts` a pdfmake-et csak PDF-készítéskor tölti be (dinamikus `import()`), így a függvények elindulnak. A pdfkit → fontkit lánc ESM, ezért a **munkalap-PDF a Netlifyn hibát adhat**; ez külön javítandó.
+
+Ellenőrzés helyben: a zip-it-and-ship-it csomagot `node --no-experimental-require-module`-lal kell betölteni.

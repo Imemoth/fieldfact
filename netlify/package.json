@@ -12,5 +12,8 @@
     "firebase-functions": "^7.4.1",
     "luxon": "^3.7.2",
     "pdfmake": "^0.3.16"
+  },
+  "overrides": {
+    "jwks-rsa": "^3.2.0"
   }
 }
