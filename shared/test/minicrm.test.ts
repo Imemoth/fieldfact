@@ -16,6 +16,7 @@ import {
   type MiniCrmTodo,
   pairingNameKey,
   mapProjectWithoutTodo,
+  workTypeLabel,
 } from '../src/minicrm';
 import { zonedMs } from '../src/time';
 
@@ -173,5 +174,15 @@ describe('MiniCRM leképezés', () => {
     const job = mapTodo(project, { ...todo, Type: '' }, ctx())!;
     expect(job.todoType.name).toBe('Teendő (típus nélkül)');
     expect(job.technician?.id).toBe('tech-1');
+  });
+
+  it('munkatípus: bitmaszk → név, a címben és a szolgáltatásban megjelenik', () => {
+    expect(workTypeLabel(1024)).toBe('Karbantartás Pécs');
+    expect(workTypeLabel('80')).toBe('Javítás, Akkucsere');
+    expect(workTypeLabel(0)).toBe('');
+    const job = mapTodo({ ...project, MunkaTipusa: 256 }, todo, ctx())!;
+    expect(job.title.startsWith('Központ Csere – ')).toBe(true);
+    expect(job.service.name).toBe('Központ Csere');
+    expect(job.description).toContain('Munkatípus: Központ Csere');
   });
 });

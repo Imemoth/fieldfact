@@ -43,6 +43,7 @@ export interface MiniCrmProject {
   KozpontTipusa2?: MiniCrmValue;
   FelszereltBerendezes?: MiniCrmValue;
   ElvegzendoMunka?: MiniCrmValue;
+  MunkaTipusa?: MiniCrmValue;
   EddigKellMegvalosulnia?: MiniCrmValue;
   [k: string]: unknown;
 }
@@ -183,6 +184,23 @@ export interface MapContext {
   minicrmUrl: string;
 }
 
+/** A munkalap „Munka típusa” többválasztós mezője (bitmaszk) – MiniCRM 71-es kategória. */
+export const MINICRM_WORK_TYPES: [number, string][] = [
+  [1, 'Új telepítés'], [2, 'Kiegészítés'], [4, 'Garanciális javítás (jótállás)'], [8, 'Karbantartás Budapest'],
+  [16, 'Javítás'], [32, 'Programozás'], [64, 'Akkucsere'], [128, 'Ügyeletre kötés'], [256, 'Központ Csere'],
+  [512, 'Ügyeleti telefon'], [1024, 'Karbantartás Pécs'], [2048, '4G GSM csere'],
+];
+/** Munkatípus(ok) olvasható neve: bitmaszk számként vagy szövegként (egyes végpontok nevet adnak). */
+export function workTypeLabel(raw: MiniCrmValue): string {
+  const v = s(raw);
+  if (!v || v === '0') return '';
+  if (/^\d+$/.test(v)) {
+    const n = Number(v);
+    return MINICRM_WORK_TYPES.filter(([bit]) => (n & bit) !== 0).map(([, name]) => name).join(', ');
+  }
+  return v.slice(0, 120);
+}
+
 /** Nyitott terepi teendő nélküli munkalap: kiosztatlan munkarendelés (technikus és időpont nélkül). */
 export const NO_TODO_ID = '0';
 export const NO_TODO_TYPE = { id: 'nincs-teendo', name: 'Kiosztatlan munkalap' } as const;
@@ -220,8 +238,10 @@ function buildJob(project: MiniCrmProject, todo: MiniCrmTodo, type: { id: string
     schedule = { start, end: start + duration * 60_000 };
   }
   const siteName = [belaz ? `Belaz ${belaz}` : '', address || 'Cím nélkül (MiniCRM)'].filter(Boolean).join(' – ').slice(0, 160);
+  const work = workTypeLabel(project.MunkaTipusa);
   const facts: [string, string][] = [
     ['MiniCRM munkalap', `#${projectId}${serial ? ` (${serial})` : ''}`],
+    ['Munkatípus', work],
     ['Teendő', todoId === NO_TODO_ID ? 'nincs nyitott terepi teendő' : `${type.name} (#${todoId})`],
     ['Témaszám / Belaz', belaz],
     ['Központ típusa', s(project.KozpontTipusa2)],
@@ -248,8 +268,10 @@ function buildJob(project: MiniCrmProject, todo: MiniCrmTodo, type: { id: string
       street: addr.street,
       accessNotes: belaz ? `Belaz: ${belaz}` : '',
     },
-    service: { id: serviceDocId(type.id), name: `MiniCRM: ${type.name}`, durationMinutes: duration },
-    title: `${type.name} – ${serial || `MiniCRM #${projectId}`}`,
+    service: work
+      ? { id: serviceDocId(`mt_${fnv1a(work)}`), name: work, durationMinutes: duration }
+      : { id: serviceDocId(type.id), name: `MiniCRM: ${type.name}`, durationMinutes: duration },
+    title: `${work || type.name} – ${serial || `MiniCRM #${projectId}`}`,
     description,
     minicrmUserId: userId,
     technician,
