@@ -45,6 +45,7 @@ export function minicrmConfig() {
     baseUrl: process.env.MINICRM_BASE_URL ?? 'https://r3.minicrm.hu',
     systemId: process.env.MINICRM_SYSTEM_ID ?? '',
     apiKey: process.env.MINICRM_API_KEY ?? '',
+    minIntervalMs: Number(process.env.MINICRM_MIN_INTERVAL_MS ?? 1100) || 0,
     webhookToken: process.env.MINICRM_WEBHOOK_TOKEN ?? '',
     scheduleEnabled: process.env.MINICRM_SYNC_ENABLED === 'true',
     /** Netlify: a teljes futás háttérfüggvényben fut (docs/NETLIFY.md); a kézi indítás ezt hívja. */
@@ -461,6 +462,10 @@ export async function runMinicrmSyncOnce(opts: RunOptions): Promise<SyncSummary 
       const open = await col.workOrders().where('external.source', '==', SOURCE).where('status', 'in', ['unscheduled', 'scheduled', 'in_progress']).get();
       const gone = [...new Set(open.docs.map((d) => String(d.data().external.projectId)))].filter((id) => !listed.has(id));
       for (const id of gone) targets.push({ id, statusId: 'out_of_scope' });
+      // Egy futás időkerete nem mindig elég az összesre: előbb a még át nem vett adatlapok jönnek,
+      // így az egymást követő futások folytatják a betöltést (a MiniCRM-hívások száma korlátozott).
+      const known = new Set((await col.workOrders().where('external.source', '==', SOURCE).select('external.projectId').get()).docs.map((d) => String(d.get('external.projectId'))));
+      targets.sort((a, b) => Number(known.has(a.id)) - Number(known.has(b.id)));
     }
     const skipped = await forEachLimited(targets, opts.concurrency ?? 1, deadline, async (t) => {
       try {

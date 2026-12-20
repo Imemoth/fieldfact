@@ -8,6 +8,8 @@ export interface MiniCrmConfig {
   baseUrl: string;
   systemId: string;
   apiKey: string;
+  /** Két hívás közti legkisebb szünet (ms). A MiniCRM API 429-cel válaszol, ha túl sűrűn hívjuk. */
+  minIntervalMs?: number;
 }
 
 export class MiniCrmError extends Error {
@@ -41,14 +43,33 @@ export function miniCrmClient(cfg: MiniCrmConfig, fetchImpl: typeof fetch = fetc
   const base = cfg.baseUrl.replace(/\/$/, '');
   const auth = 'Basic ' + Buffer.from(`${cfg.systemId}:${cfg.apiKey}`).toString('base64');
 
+  // Közös ütemező: a párhuzamos feldolgozók együtt sem lépik túl a percenkénti keretet.
+  const interval = Math.max(0, cfg.minIntervalMs ?? 0);
+  let nextAt = 0;
+  async function throttle() {
+    if (!interval) return;
+    const now = Date.now();
+    const at = Math.max(now, nextAt);
+    nextAt = at + interval;
+    if (at > now) await sleep(at - now);
+  }
+
   async function get<T>(path: string, query: Record<string, string> = {}): Promise<T> {
     const qs = new URLSearchParams(query).toString();
     const url = `${base}/Api/R3/${path}${qs ? `?${qs}` : ''}`;
     let lastErr: unknown;
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 5; attempt++) {
       try {
+        await throttle();
         const res = await fetchImpl(url, { headers: { Authorization: auth, Accept: 'application/json' }, signal: AbortSignal.timeout(20_000) });
-        if (res.status === 429 || res.status >= 500) throw new MiniCrmError(`MiniCRM ${res.status}: ${path}`, res.status);
+        if (res.status === 429) {
+          // Túl sok kérés: a Retry-After szerint (vagy 15 mp-et) várunk, és mindenki más is kivár.
+          const wait = Math.min(60, Number(res.headers.get('retry-after')) || 15) * 1000;
+          nextAt = Math.max(nextAt, Date.now() + wait);
+          lastErr = new MiniCrmError(`MiniCRM 429: ${path}`, 429);
+          continue;
+        }
+        if (res.status >= 500) throw new MiniCrmError(`MiniCRM ${res.status}: ${path}`, res.status);
         if (!res.ok) {
           // 4xx: nem ismételjük (hibás kulcs, nem létező rekord).
           throw Object.assign(new MiniCrmError(`MiniCRM ${res.status}: ${path}`, res.status), { final: true });
