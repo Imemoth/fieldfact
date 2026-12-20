@@ -48,7 +48,7 @@ describe('MiniCRM szinkron', () => {
   it('első futás: terepi teendők munkalappá válnak, GPS-ág és adminisztratív teendő kimarad', async () => {
     const s = await sync();
     expect(s.errors).toEqual([]);
-    expect(s.created).toBe(2);
+    expect(s.created).toBe(3);
     const a = (await wo('900001', '7000001'))!;
     expect(a.status).toBe('scheduled');
     expect(a.activeTechnicianId).toBe('u-kovacs');
@@ -62,9 +62,11 @@ describe('MiniCRM szinkron', () => {
     expect(b.status).toBe('unscheduled');
     expect(s.warnings.join(' ')).toContain('Párosítatlan MiniCRM felhasználó #999999');
     expect(await wo('900003', '7000003')).toBeUndefined(); // Számlázandó munkalap típus
+    // terepi teendő nélkül is megjelenik, kiosztatlanként
+    expect((await wo('900003', '0'))!).toMatchObject({ status: 'unscheduled', activeTechnicianId: null });
     expect(await wo('900004', '7000004')).toBeUndefined(); // GPS-ág
     const run = (await adminDb.collection('syncRuns').doc(s.runId).get()).data()!;
-    expect(run).toMatchObject({ trigger: 'manual', created: 2, ok: true });
+    expect(run).toMatchObject({ trigger: 'manual', created: 3, ok: true });
   });
 
   it('személyes adat nem kerül át, és ügyfélnek nem megy levél', async () => {
@@ -84,7 +86,7 @@ describe('MiniCRM szinkron', () => {
   it('ismételt futás nem duplikál (azonos azonosító, változatlan tartalom)', async () => {
     const before = (await adminDb.collection('workOrders').where('external.source', '==', 'minicrm').get()).size;
     const s = await sync();
-    expect(s).toMatchObject({ created: 0, updated: 0, unchanged: 2 });
+    expect(s).toMatchObject({ created: 0, updated: 0, unchanged: 3 });
     expect((await adminDb.collection('workOrders').where('external.source', '==', 'minicrm').get()).size).toBe(before);
   });
 

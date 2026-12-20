@@ -15,6 +15,7 @@ import {
   type MiniCrmProject,
   type MiniCrmTodo,
   pairingNameKey,
+  mapProjectWithoutTodo,
 } from '../src/minicrm';
 import { zonedMs } from '../src/time';
 
@@ -157,5 +158,14 @@ describe('MiniCRM leképezés', () => {
       technicianFor: (id) => byName.get(pairingNameKey(id)) ?? null,
     })!;
     expect(job.technician).toEqual({ id: 'tech-9', name: 'Kereszti Péter Miklós' });
+  });
+
+  it('nyitott terepi teendő nélkül: kiosztatlan munkarendelés, személyes adat nélkül', () => {
+    const job = mapProjectWithoutTodo(project, ctx())!;
+    expect(job.workOrderId).toBe(`minicrm_71_${project.Id}_0`);
+    expect(job.technician).toBeNull();
+    expect(job.schedule).toBeNull();
+    expect(job.todoType.name).toBe('Kiosztatlan munkalap');
+    expect(JSON.stringify(job)).not.toContain('Kovács János');
   });
 });

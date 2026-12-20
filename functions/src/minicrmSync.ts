@@ -17,6 +17,8 @@ import {
   projectUrl,
   resolveTodoType,
   isOpenTodo,
+  mapProjectWithoutTodo,
+  NO_TODO_ID,
   pairingNameKey,
   type MiniCrmContact,
   type MiniCrmProject,
@@ -106,6 +108,12 @@ async function syncProject(ctx: Ctx, projectId: string, statusId: string, given?
     const project = given && given.IngatlanCime !== undefined ? given : await ctx.api.getProject(projectId);
     const todos = (await ctx.api.listOpenTodos(projectId)).filter((t) => isOpenTodo(t) && resolveTodoType(t.Type));
     const contact = await contactOf(ctx, String(project.ContactId ?? ''));
+    const mapCtx = {
+      contact,
+      technicianFor: (id: string) => ctx.techByMinicrmId.get(id) ?? ctx.techByMinicrmId.get(pairingNameKey(id)) ?? null,
+      minicrmUrl: projectUrl(ctx.baseUrl, ctx.systemId, projectId),
+    };
+    const jobs: SyncedJob[] = [];
     for (const listed of todos) {
       // A lista nem mindig adja az időtartamot és a numerikus felhasználó-azonosítót: részletek lekérése.
       let todo = listed;
@@ -114,12 +122,15 @@ async function syncProject(ctx: Ctx, projectId: string, statusId: string, given?
       } catch {
         ctx.summary.warnings.push(`Teendő #${listed.Id}: részletek nem érhetők el, alapértelmezett időtartammal szinkronizálva.`);
       }
-      const job = mapTodo({ ...project, Id: projectId }, todo, {
-        contact,
-        technicianFor: (id) => ctx.techByMinicrmId.get(id) ?? ctx.techByMinicrmId.get(pairingNameKey(id)) ?? null,
-        minicrmUrl: projectUrl(ctx.baseUrl, ctx.systemId, projectId),
-      });
-      if (!job) continue;
+      const job = mapTodo({ ...project, Id: projectId }, todo, mapCtx);
+      if (job) jobs.push(job);
+    }
+    // Nyitott terepi teendő nélkül is látszódjon, kiosztatlanként.
+    if (!jobs.length) {
+      const job = mapProjectWithoutTodo({ ...project, Id: projectId }, mapCtx);
+      if (job) jobs.push(job);
+    }
+    for (const job of jobs) {
       keep.add(job.workOrderId);
       if (!job.technician && job.minicrmUserId) {
         ctx.summary.warnings.push(`Párosítatlan MiniCRM felhasználó #${job.minicrmUserId} (munkalap #${projectId}) – ütemezésre vár.`);
@@ -131,7 +142,7 @@ async function syncProject(ctx: Ctx, projectId: string, statusId: string, given?
   }
   for (const d of existing.docs) {
     if (keep.has(d.id)) continue;
-    const r = await closeWorkOrder(d.id, inSyncScope({ CategoryId: MINICRM_CATEGORY_ID, StatusId: statusId }) ? 'a MiniCRM teendő lezárult' : 'a MiniCRM munkalap kikerült a „Telepítőhöz rendelve” státuszból');
+    const r = await closeWorkOrder(d.id, inSyncScope({ CategoryId: MINICRM_CATEGORY_ID, StatusId: statusId }) ? (d.id.endsWith(`_${NO_TODO_ID}`) ? 'a MiniCRM-ben terepi teendőt kapott' : 'a MiniCRM teendő lezárult') : 'a MiniCRM munkalap kikerült a „Telepítőhöz rendelve” státuszból');
     if (r === 'cancel') ctx.summary.cancelled++;
     if (r === 'locked') {
       ctx.summary.locked++;

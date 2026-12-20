@@ -177,11 +177,27 @@ export interface MapContext {
   minicrmUrl: string;
 }
 
+/** Nyitott terepi teendő nélküli munkalap: kiosztatlan munkarendelés (technikus és időpont nélkül). */
+export const NO_TODO_ID = '0';
+export const NO_TODO_TYPE = { id: 'nincs-teendo', name: 'Kiosztatlan munkalap' } as const;
+
 export function mapTodo(project: MiniCrmProject, todo: MiniCrmTodo, ctx: MapContext): SyncedJob | null {
   const projectId = s(project.Id);
   const todoId = s(todo.Id);
   const type = resolveTodoType(todo.Type);
   if (!projectId || !todoId || !type || !isOpenTodo(todo)) return null;
+  return buildJob(project, todo, { ...type }, ctx);
+}
+
+/** A munkalap a FieldFactben akkor is megjelenik, ha nincs nyitott terepi teendője (a felhasználó kérése). */
+export function mapProjectWithoutTodo(project: MiniCrmProject, ctx: MapContext): SyncedJob | null {
+  if (!s(project.Id)) return null;
+  return buildJob(project, { Id: NO_TODO_ID, Status: 'Open' }, { ...NO_TODO_TYPE }, ctx);
+}
+
+function buildJob(project: MiniCrmProject, todo: MiniCrmTodo, type: { id: string; name: string }, ctx: MapContext): SyncedJob {
+  const projectId = s(project.Id);
+  const todoId = s(todo.Id);
   const contactId = s(project.ContactId);
   const address = s(project.IngatlanCime);
   const addr = parseAddress(address);
@@ -200,7 +216,7 @@ export function mapTodo(project: MiniCrmProject, todo: MiniCrmTodo, ctx: MapCont
   const siteName = [belaz ? `Belaz ${belaz}` : '', address || 'Cím nélkül (MiniCRM)'].filter(Boolean).join(' – ').slice(0, 160);
   const facts: [string, string][] = [
     ['MiniCRM munkalap', `#${projectId}${serial ? ` (${serial})` : ''}`],
-    ['Teendő', `${type.name} (#${todoId})`],
+    ['Teendő', todoId === NO_TODO_ID ? 'nincs nyitott terepi teendő' : `${type.name} (#${todoId})`],
     ['Témaszám / Belaz', belaz],
     ['Központ típusa', s(project.KozpontTipusa2)],
     ['Felszerelt berendezés', s(project.FelszereltBerendezes)],
