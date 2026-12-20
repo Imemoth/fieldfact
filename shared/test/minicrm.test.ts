@@ -168,4 +168,10 @@ describe('MiniCRM leképezés', () => {
     expect(job.todoType.name).toBe('Kiosztatlan munkalap');
     expect(JSON.stringify(job)).not.toContain('Kovács János');
   });
+
+  it('típus nélküli nyitott teendő: terepi munka marad, telepítővel', () => {
+    const job = mapTodo(project, { ...todo, Type: '' }, ctx())!;
+    expect(job.todoType.name).toBe('Teendő (típus nélkül)');
+    expect(job.technician?.id).toBe('tech-1');
+  });
 });

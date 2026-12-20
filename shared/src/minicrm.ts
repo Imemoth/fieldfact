@@ -101,6 +101,12 @@ export function resolveTodoType(type: MiniCrmValue): { id: string; name: string 
   return hit ? { id: hit[0], name: hit[1] } : null;
 }
 
+/** Típus nélküli nyitott teendő is terepi munkának számít (a telepítő és az időpont megmarad); ismeretlen/adminisztratív típus nem. */
+export const UNTYPED_TODO = { id: 'tipus-nelkul', name: 'Teendő (típus nélkül)' } as const;
+export function fieldTodoType(type: MiniCrmValue): { id: string; name: string } | null {
+  return s(type) ? resolveTodoType(type) : { ...UNTYPED_TODO };
+}
+
 export function isOpenTodo(todo: MiniCrmTodo): boolean {
   const st = s(todo.Status).toLowerCase();
   return st === '' || st === 'open' || st === 'nyitott';
@@ -184,7 +190,7 @@ export const NO_TODO_TYPE = { id: 'nincs-teendo', name: 'Kiosztatlan munkalap' }
 export function mapTodo(project: MiniCrmProject, todo: MiniCrmTodo, ctx: MapContext): SyncedJob | null {
   const projectId = s(project.Id);
   const todoId = s(todo.Id);
-  const type = resolveTodoType(todo.Type);
+  const type = fieldTodoType(todo.Type);
   if (!projectId || !todoId || !type || !isOpenTodo(todo)) return null;
   return buildJob(project, todo, { ...type }, ctx);
 }

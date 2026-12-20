@@ -15,7 +15,7 @@ import {
   planClose,
   planUpsert,
   projectUrl,
-  resolveTodoType,
+  fieldTodoType,
   isOpenTodo,
   mapProjectWithoutTodo,
   NO_TODO_ID,
@@ -106,7 +106,7 @@ async function syncProject(ctx: Ctx, projectId: string, statusId: string, given?
   const keep = new Set<string>();
   if (inSyncScope({ CategoryId: MINICRM_CATEGORY_ID, StatusId: statusId })) {
     const project = given && given.IngatlanCime !== undefined ? given : await ctx.api.getProject(projectId);
-    const todos = (await ctx.api.listOpenTodos(projectId)).filter((t) => isOpenTodo(t) && resolveTodoType(t.Type));
+    const todos = (await ctx.api.listOpenTodos(projectId)).filter((t) => isOpenTodo(t) && fieldTodoType(t.Type));
     const contact = await contactOf(ctx, String(project.ContactId ?? ''));
     const mapCtx = {
       contact,
