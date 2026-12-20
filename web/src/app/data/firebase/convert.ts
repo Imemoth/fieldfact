@@ -31,7 +31,7 @@ export function watchQuery<T>(q: Query, idField: string = 'id'): Observable<T[]>
  * Ha `timeoutMs` alatt nem jön szerverválasz (pl. nincs kapcsolat), `unavailable` hibával zárul, így a felület
  * hibaállapotot mutat Újra gombbal, és nem egy esetleg üres vagy hiányos gyorsítótár-tartalmat.
  */
-export function watchQueryServerFirst<T>(q: Query, idField: string = 'id', timeoutMs = 8000): Observable<T[]> {
+export function watchQueryServerFirst<T>(q: Query, idField: string = 'id', timeoutMs = 15000): Observable<T[]> {
   return new Observable<T[]>((sub) => {
     let synced = false;
     const timer = setTimeout(() => {

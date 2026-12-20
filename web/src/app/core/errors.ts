@@ -1,5 +1,6 @@
 import { errorMessage } from '@shared';
 import { AppError } from './ports';
+import { environment } from '../../environments/environment';
 
 /** Bármilyen hibát magyar, felhasználóbarát üzenetté alakít. */
 export function toAppError(e: unknown): AppError {
@@ -27,7 +28,12 @@ export function toAppError(e: unknown): AppError {
     case 'unavailable':
     case 'functions/unavailable':
     case 'auth/network-request-failed':
-      return new AppError('A szerver nem érhető el. Ellenőrizd, hogy fut-e az alkalmazás (emulátor), majd próbáld újra.', 'UNAVAILABLE');
+      return new AppError(
+        environment.useEmulators
+          ? 'A szerver nem érhető el. Ellenőrizd, hogy fut-e az alkalmazás (emulátor), majd próbáld újra.'
+          : 'A szerver most nem válaszolt időben. Ellenőrizd az internetkapcsolatot, majd próbáld újra.',
+        'UNAVAILABLE',
+      );
     default:
       return new AppError(errorMessage('INTERNAL'), 'INTERNAL');
   }
