@@ -17,6 +17,7 @@ import {
   projectUrl,
   resolveTodoType,
   isOpenTodo,
+  pairingNameKey,
   type MiniCrmContact,
   type MiniCrmProject,
   type SyncedJob,
@@ -76,7 +77,10 @@ async function loadPairings(): Promise<Map<string, TechnicianRef>> {
   const map = new Map<string, TechnicianRef>();
   for (const d of snap.docs) {
     const id = String(d.data().minicrmUserId ?? '').trim();
-    if (id && d.data().active === true) map.set(id, { id: d.id, name: String(d.data().displayName ?? '') });
+    if (!id || d.data().active !== true) continue;
+    const ref = { id: d.id, name: String(d.data().displayName ?? '') };
+    map.set(id, ref);
+    if (ref.name) map.set(pairingNameKey(ref.name), ref);
   }
   return map;
 }
@@ -112,7 +116,7 @@ async function syncProject(ctx: Ctx, projectId: string, statusId: string, given?
       }
       const job = mapTodo({ ...project, Id: projectId }, todo, {
         contact,
-        technicianFor: (id) => ctx.techByMinicrmId.get(id) ?? null,
+        technicianFor: (id) => ctx.techByMinicrmId.get(id) ?? ctx.techByMinicrmId.get(pairingNameKey(id)) ?? null,
         minicrmUrl: projectUrl(ctx.baseUrl, ctx.systemId, projectId),
       });
       if (!job) continue;

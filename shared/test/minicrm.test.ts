@@ -14,6 +14,7 @@ import {
   type MapContext,
   type MiniCrmProject,
   type MiniCrmTodo,
+  pairingNameKey,
 } from '../src/minicrm';
 import { zonedMs } from '../src/time';
 
@@ -147,5 +148,14 @@ describe('MiniCRM leképezés', () => {
       ['b', 'name'],
       [null, null],
     ]);
+  });
+
+  it('az éles API a UserId-ben nevet ad: névvel is párosít', () => {
+    const byName = new Map([[pairingNameKey('Kereszti Péter Miklós'), { id: 'tech-9', name: 'Kereszti Péter Miklós' }]]);
+    const job = mapTodo(project, { ...todo, UserId: ' kereszti  Péter Miklós ' }, {
+      ...ctx(),
+      technicianFor: (id) => byName.get(pairingNameKey(id)) ?? null,
+    })!;
+    expect(job.technician).toEqual({ id: 'tech-9', name: 'Kereszti Péter Miklós' });
   });
 });

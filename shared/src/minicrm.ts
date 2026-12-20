@@ -62,7 +62,8 @@ export interface MiniCrmContact {
 }
 
 const s = (v: unknown): string => (v === null || v === undefined ? '' : String(v)).trim();
-const isNumericId = (v: string) => /^\d+$/.test(v);
+/** Névvel történő párosításhoz: kisbetű, NFC, egyszeres szóközök. */
+export const pairingNameKey = (v: string) => `name:${v.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('hu')}`;
 
 // ---------- azonosítók ----------
 export const workOrderDocId = (projectId: string, todoId: string) => `minicrm_${MINICRM_CATEGORY_ID}_${projectId}_${todoId}`;
@@ -187,7 +188,8 @@ export function mapTodo(project: MiniCrmProject, todo: MiniCrmTodo, ctx: MapCont
   const serial = s(project.Serial_Number);
   const belaz = s(project.Tema7);
   const userId = s(todo.UserId);
-  const technician = isNumericId(userId) ? ctx.technicianFor(userId) : null;
+  // Az éles MiniCRM-API a teendő UserId mezőjében a felhasználó NEVÉT adja, nem a számát: mindkettővel párosítunk.
+  const technician = userId ? ctx.technicianFor(userId) : null;
   const deadline = parseDeadline(todo.Deadline);
   const duration = todoDuration(todo);
   let schedule: SyncedJob['schedule'] = null;
