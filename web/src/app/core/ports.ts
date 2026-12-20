@@ -91,9 +91,12 @@ export interface SuggestedSlotDto {
 }
 
 export abstract class OperationsApi {
-  abstract inviteStaff(input: { email: string; displayName: string; roles: Role[] }): Promise<void>;
+  /** setupLink: levélküldés nélküli (éles) üzemben a jelszóbeállító link, amit az admin juttat el. */
+  abstract inviteStaff(input: { email: string; displayName: string; roles: Role[] }): Promise<{ setupLink?: string }>;
   abstract updateStaff(input: { uid: string; roles?: Role[]; active?: boolean; displayName?: string }): Promise<void>;
-  abstract resendInvite(uid: string): Promise<void>;
+  abstract resendInvite(uid: string): Promise<{ setupLink?: string }>;
+  /** A Firebase saját jelszó-visszaállító levele (Spark csomagon is ingyenes). */
+  abstract sendPasswordEmail(email: string): Promise<void>;
   abstract saveTechnicianProfile(input: { uid: string; areaIds: string[]; skillIds: string[]; workingHours: WeeklyHours }): Promise<void>;
   abstract addAbsence(input: { uid: string; start: number; end: number; reason: string }): Promise<void>;
   abstract removeAbsence(uid: string, absenceId: string): Promise<void>;
@@ -173,6 +176,8 @@ export interface MinicrmSyncResult {
   warnings: string[];
   errors: string[];
   skipped?: boolean;
+  /** Netlify: a teljes futás háttérben indult, az eredmény a futásnaplóban jelenik meg. */
+  queued?: boolean;
 }
 
 /** MiniCRM Munkalap → FieldFact szinkron (docs/MINICRM-SYNC.md). */

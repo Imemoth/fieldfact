@@ -8,6 +8,7 @@ import { CatalogRepository, CustomerRepository, OperationsApi, StaffRepository, 
 import { ToastService } from '../../core/toast.service';
 import { errorText } from '../../core/errors';
 import { UI, downloadBlob } from '../../ui/ui';
+import { environment } from '../../../environments/environment';
 import { SchedulingPanelComponent } from './scheduling-panel.component';
 import { PageHeaderComponent } from '../../ui/page-header.component';
 
@@ -48,10 +49,10 @@ interface TimelineItem {
           @if (w.external) {
             <a class="btn btn-ff" [href]="w.external.url" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Megnyitás a MiniCRM-ben</a>
           }
-          @if (canPerform(w.status, 'sendLink') && !w.external) {
+          @if (customerLinks && canPerform(w.status, 'sendLink') && !w.external) {
             <button type="button" class="btn btn-mint" (click)="sendLink()" [disabled]="busy()"><i class="bi bi-send me-1" aria-hidden="true"></i>{{ w.bookingLinkExpiresAt ? 'Új foglalási link küldése' : 'Foglalási link küldése' }}</button>
           }
-          @if (w.bookingLinkExpiresAt && canPerform(w.status, 'sendLink') && !w.external) {
+          @if (customerLinks && w.bookingLinkExpiresAt && canPerform(w.status, 'sendLink') && !w.external) {
             <button type="button" class="btn btn-ff" (click)="revokeLink()" [disabled]="busy()">Link visszavonása</button>
           }
           @if (hasCompletedVisit()) {
@@ -210,6 +211,8 @@ interface TimelineItem {
   `,
 })
 export class WorkOrderDetailPage {
+  /** Ügyféllinkes foglalás (éles, MiniCRM-mel összekötött üzemben kikapcsolva – docs/NETLIFY.md). */
+  protected readonly customerLinks = environment.features.customerLinks;
   id = input.required<string>();
   private readonly woRepo = inject(WorkOrderRepository);
   private readonly visitRepo = inject(VisitRepository);
@@ -262,7 +265,7 @@ export class WorkOrderDetailPage {
       case 'unscheduled':
         return w.bookingLinkExpiresAt
           ? { title: 'Várakozás az ügyfél foglalására', text: `Az ügyfél a levélben kapott linken választhat időpontot (lejár: ${formatDateTimeHu(w.bookingLinkExpiresAt)}). Közben te is kioszthatod.`, icon: 'bi-hourglass-split', tone: 'wait' }
-          : { title: 'Időpont kiválasztása', text: 'Válassz az ajánlott időpontok közül, osszd ki kézzel, vagy küldj foglalási linket az ügyfélnek.', icon: 'bi-calendar-plus', tone: 'action' };
+          : { title: 'Időpont kiválasztása', text: this.customerLinks ? 'Válassz az ajánlott időpontok közül, osszd ki kézzel, vagy küldj foglalási linket az ügyfélnek.' : 'Válassz az ajánlott időpontok közül, vagy osszd ki kézzel.', icon: 'bi-calendar-plus', tone: 'action' };
       case 'scheduled':
         return { title: 'Kiszállás a technikusnál', text: `${w.activeTechnicianName ?? ''} ${w.activeVisitStart ? formatDateTimeHu(w.activeVisitStart) : ''} időpontra van beosztva. Szükség esetén átütemezheted.`.trim(), icon: 'bi-truck', tone: 'wait' };
       case 'in_progress':

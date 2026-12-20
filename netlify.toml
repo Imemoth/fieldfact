@@ -1,0 +1,13 @@
+# FieldFact háttérfüggvények Netlifyn (docs/NETLIFY.md).
+# A felület, a belépés és a Firestore a Firebase ingyenes (Spark) csomagján marad; itt csak a függvények futnak.
+# Alapkönyvtár: netlify/ – a Netlify csak az itteni package.json függőségeit telepíti (gyors, kicsi build).
+[build]
+  base = "netlify"
+  publish = "public"
+  command = "node -e \"console.log('FieldFact: csak függvények, nincs build lépés')\""
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  directory = "functions"

@@ -78,6 +78,9 @@ Helyben a `functions/.env.demo-fieldfact` a hamis MiniCRM szerverre mutat (`npm 
 
 ## 9. Élesítés előtt (külön engedéllyel)
 
+> **Kártya nélküli éles üzem (Firebase Spark + Netlify): lásd `docs/NETLIFY.md`.** Ott a szinkron Make-webhookkal,
+> napi háttér-egyeztetéssel és helyi kezdeti betöltéssel fut; az alábbi lista a Firebase Functions (Blaze) változat.
+
 1. MiniCRM API-kulcs és rendszerazonosító Secret Managerbe; Functions telepítés.
 2. Párosítás betöltése a javaslatlistából, ellenőrzés.
 3. Egy kézi teljes futás, a napló átnézése; utána `MINICRM_SYNC_ENABLED=true`.

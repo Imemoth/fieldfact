@@ -10,5 +10,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["shared/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts", "e2e/**/*.ts", "vitest*.ts", "playwright.config.ts", "playwright.perf.config.ts"]
+  "include": ["shared/**/*.ts", "netlify/functions/**/*.mts", "functions/src/vendor.d.ts", "scripts/**/*.ts", "tests/**/*.ts", "e2e/**/*.ts", "vitest*.ts", "playwright.config.ts", "playwright.perf.config.ts"]
 }

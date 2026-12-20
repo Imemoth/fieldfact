@@ -119,6 +119,7 @@ docs/        termék, folyamatok, domain, architektúra, UX, döntések, száll�
 - [docs/V1.1-REPORT.md](docs/V1.1-REPORT.md): V1.1 beszámoló, ötperces demó, bizonyítékok
 - [docs/V1.1-IPHONE-CHECKLIST.md](docs/V1.1-IPHONE-CHECKLIST.md): kézi próba valódi iPhone Safarin (még nem futott)
 - [docs/MINICRM-SYNC.md](docs/MINICRM-SYNC.md): MiniCRM Munkalap → FieldFact szinkron (hatókör, leképezés, adatvédelem, párosítás, webhook)
+- [docs/NETLIFY.md](docs/NETLIFY.md): éles üzem bankkártya nélkül (Firebase Spark + Netlify-függvények, Make-webhook, telepítési lépések)
 
 ## Csak helyben működő részek
 

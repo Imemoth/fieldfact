@@ -4,7 +4,7 @@ import { EMAIL_RE } from '../../shared/src/text';
 import { callable, reqString, requireUser } from './lib/callable';
 import { fail } from './lib/errors';
 import { addEvent, userActor } from './lib/events';
-import { FieldValue, Timestamp, appBaseUrl, auth, col } from './lib/firebase';
+import { FieldValue, Timestamp, appBaseUrl, auth, col, mailEnabled } from './lib/firebase';
 import { queueMail } from './lib/mail';
 
 const DEFAULT_HOURS = Object.fromEntries(['1', '2', '3', '4', '5'].map((d) => [d, [{ start: '08:00', end: '16:00' }]]));
@@ -49,7 +49,10 @@ async function syncTechnicianProfile(uid: string, displayName: string, roles: Ro
   }
 }
 
-export const inviteStaff = callable<{ email: string; displayName: string; roles: Role[] }, { uid: string }>(async (req) => {
+/** Levélküldés nélkül (éles, MiniCRM-mel) a jelszóbeállító linket az admin kapja meg, ő juttatja el. */
+const linkForAdmin = (link: string) => (mailEnabled() ? {} : { setupLink: link });
+
+export const inviteStaff = callable<{ email: string; displayName: string; roles: Role[] }, { uid: string; setupLink?: string }>(async (req) => {
   const actor = await requireUser(req, 'admin');
   const email = reqString(req.data?.email, 'e-mail', 200).toLowerCase();
   if (!EMAIL_RE.test(email)) fail('VALIDATION', 'Érvénytelen e-mail-cím.');
@@ -76,7 +79,7 @@ export const inviteStaff = callable<{ email: string; displayName: string; roles:
     action: { label: 'Jelszó beállítása', url: link },
   });
   await addEvent(null, { type: 'STAFF_INVITED', message: `Munkatárs meghívva: ${displayName} (${email}), szerepkör: ${roles.map((r) => ROLE_LABELS[r]).join(', ')}`, actor: userActor(actor), data: { uid } });
-  return { uid };
+  return { uid, ...linkForAdmin(link) };
 });
 
 export const updateStaff = callable<{ uid: string; roles?: Role[]; active?: boolean; displayName?: string }, { ok: true }>(async (req) => {
@@ -109,7 +112,7 @@ export const updateStaff = callable<{ uid: string; roles?: Role[]; active?: bool
   return { ok: true };
 });
 
-export const resendInvite = callable<{ uid: string }, { ok: true }>(async (req) => {
+export const resendInvite = callable<{ uid: string }, { ok: true; setupLink?: string }>(async (req) => {
   await requireUser(req, 'admin');
   const uid = reqString(req.data?.uid, 'uid', 128);
   const u = (await col.users().doc(uid).get()).data();
@@ -122,5 +125,5 @@ export const resendInvite = callable<{ uid: string }, { ok: true }>(async (req) 
     paragraphs: [`Kedves ${u.displayName}!`, 'Új jelszóbeállító linket kértek a FieldFact fiókodhoz.'],
     action: { label: 'Jelszó beállítása', url: link },
   });
-  return { ok: true };
+  return { ok: true, ...linkForAdmin(link) };
 });

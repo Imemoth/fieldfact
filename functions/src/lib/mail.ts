@@ -1,5 +1,5 @@
 import type { Transaction } from 'firebase-admin/firestore';
-import { FieldValue, col } from './firebase';
+import { FieldValue, col, mailEnabled } from './firebase';
 
 export interface MailInput {
   kind: string;
@@ -44,6 +44,8 @@ ${m.action ? `<p style="margin:20px 0"><a href="${esc(m.action.url)}" style="bac
 export function queueMail(tx: Transaction | null, m: MailInput): void | Promise<unknown> {
   // Címzett nélkül nincs levél (pl. MiniCRM-ből szinkronizált munka: személyes adat nem kerül át).
   if (!m.to) return;
+  // Éles (Netlify) üzemben a levelezés a MiniCRM-ből megy: nincs levélsor (MAIL_ENABLED).
+  if (!mailEnabled()) return;
   const { text, html } = renderMail(m);
   const doc: Record<string, unknown> = {
     kind: m.kind,

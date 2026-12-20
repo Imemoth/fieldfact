@@ -44,6 +44,9 @@ export function minicrmConfig() {
     apiKey: process.env.MINICRM_API_KEY ?? '',
     webhookToken: process.env.MINICRM_WEBHOOK_TOKEN ?? '',
     scheduleEnabled: process.env.MINICRM_SYNC_ENABLED === 'true',
+    /** Netlify: a teljes futás háttérfüggvényben fut (docs/NETLIFY.md); a kézi indítás ezt hívja. */
+    backgroundUrl: process.env.MINICRM_BACKGROUND_URL ?? '',
+    internalToken: process.env.MINICRM_INTERNAL_TOKEN ?? '',
   };
 }
 
@@ -381,23 +384,45 @@ export async function closeWorkOrder(workOrderId: string, reason: string): Promi
 }
 
 // ---------- futtatás ----------
-async function acquireLease(trigger: string): Promise<boolean> {
+async function acquireLease(trigger: string, leaseMs = LEASE_MS): Promise<boolean> {
   const ref = db.collection('syncState').doc('minicrm');
   return db.runTransaction(async (tx) => {
     const cur = (await tx.get(ref)).data();
     if (cur?.runningUntil && tsToMs(cur.runningUntil) > Date.now()) return false;
-    tx.set(ref, { runningUntil: Timestamp.fromMillis(Date.now() + LEASE_MS), trigger }, { merge: true });
+    tx.set(ref, { runningUntil: Timestamp.fromMillis(Date.now() + leaseMs), trigger }, { merge: true });
     return true;
   });
 }
 const releaseLease = () => db.collection('syncState').doc('minicrm').set({ runningUntil: null, lastFinishedAt: FieldValue.serverTimestamp() }, { merge: true });
 
 export interface RunOptions {
-  trigger: 'schedule' | 'manual' | 'webhook';
+  trigger: 'schedule' | 'manual' | 'webhook' | 'initial';
   actorName: string;
   api?: MiniCrmApi;
   /** Csak ezt az adatlapot (webhook / kézi egy adatlap). */
   project?: { id: string; statusId: string; data?: MiniCrmProject };
+  /** Egyszerre feldolgozott adatlapok száma a teljes futásban (alap: 1). */
+  concurrency?: number;
+  /** Időkeret ms-ban: utána nem kezd új adatlapot (Netlify háttérfüggvény: 15 perc). */
+  budgetMs?: number;
+}
+
+/** Korlátozott párhuzamosságú feldolgozás; a határidő után nem indít új elemet. */
+export async function forEachLimited<T>(items: T[], limit: number, deadline: number, fn: (item: T) => Promise<void>): Promise<number> {
+  let next = 0;
+  let skipped = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const item = items[next++];
+      if (Date.now() > deadline) {
+        skipped++;
+        continue;
+      }
+      await fn(item);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length || 1)) }, worker));
+  return skipped;
 }
 
 export async function runMinicrmSyncOnce(opts: RunOptions): Promise<SyncSummary & { runId: string; skipped?: boolean }> {
@@ -405,8 +430,10 @@ export async function runMinicrmSyncOnce(opts: RunOptions): Promise<SyncSummary 
   const runRef = db.collection('syncRuns').doc();
   const summary = emptySummary();
   const full = !opts.project;
-  if (full && !(await acquireLease(opts.trigger))) return { ...summary, runId: '', skipped: true };
   const startedAt = Date.now();
+  const deadline = opts.budgetMs ? startedAt + opts.budgetMs : Number.POSITIVE_INFINITY;
+  const leaseMs = opts.budgetMs ? opts.budgetMs + 2 * 60_000 : LEASE_MS;
+  if (full && !(await acquireLease(opts.trigger, leaseMs))) return { ...summary, runId: '', skipped: true };
   try {
     const api = opts.api ?? miniCrmClient(cfg);
     const ctx: Ctx = { api, techByMinicrmId: await loadPairings(), contacts: new Map(), summary, baseUrl: cfg.baseUrl, systemId: cfg.systemId };
@@ -420,13 +447,14 @@ export async function runMinicrmSyncOnce(opts: RunOptions): Promise<SyncSummary 
       const gone = [...new Set(open.docs.map((d) => String(d.data().external.projectId)))].filter((id) => !listed.has(id));
       for (const id of gone) targets.push({ id, statusId: 'out_of_scope' });
     }
-    for (const t of targets) {
+    const skipped = await forEachLimited(targets, opts.concurrency ?? 1, deadline, async (t) => {
       try {
         await syncProject(ctx, t.id, t.statusId, t.data);
       } catch (e) {
         summary.errors.push(`Munkalap #${t.id}: ${(e as Error).message}`);
       }
-    }
+    });
+    if (skipped) summary.errors.push(`Lejárt az időkeret: ${skipped} adatlap kimaradt, a következő futás pótolja.`);
   } catch (e) {
     summary.errors.push((e as Error).message);
   } finally {
@@ -448,7 +476,7 @@ export async function runMinicrmSyncOnce(opts: RunOptions): Promise<SyncSummary 
 }
 
 // ---------- Cloud Functions ----------
-export const runMinicrmSync = callable<{ projectId?: string }, SyncSummary & { runId: string; skipped?: boolean }>(async (req) => {
+export const runMinicrmSync = callable<{ projectId?: string }, SyncSummary & { runId: string; skipped?: boolean; queued?: boolean }>(async (req) => {
   const actor = await requireUser(req, 'admin', 'dispatcher');
   const projectId = optString(req.data?.projectId, 'munkalap', 32);
   if (projectId && !/^\d+$/.test(projectId)) fail('VALIDATION', 'A MiniCRM munkalap azonosítója szám.');
@@ -459,15 +487,34 @@ export const runMinicrmSync = callable<{ projectId?: string }, SyncSummary & { r
     const statusId = list.some((p) => p.Id === projectId) ? MINICRM_SYNC_STATUS_IDS[0] : 'out_of_scope';
     return runMinicrmSyncOnce({ trigger: 'manual', actorName: actor.name, api, project: { id: projectId, statusId } });
   }
+  const cfg = minicrmConfig();
+  if (cfg.backgroundUrl) {
+    // Netlify: a teljes futás nem fér a 60 mp-es keretbe → háttérfüggvény indul, az eredmény a futásnaplóban.
+    await triggerBackgroundSync('manual', actor.name);
+    return { ...emptySummary(), runId: '', queued: true };
+  }
   return runMinicrmSyncOnce({ trigger: 'manual', actorName: actor.name });
 });
+
+/** A teljes szinkron háttérfüggvényének indítása (Netlify). */
+export async function triggerBackgroundSync(trigger: 'manual' | 'schedule', actorName: string): Promise<void> {
+  const cfg = minicrmConfig();
+  if (!cfg.backgroundUrl || !cfg.internalToken) fail('INTERNAL', 'Hiányzó MINICRM_BACKGROUND_URL / MINICRM_INTERNAL_TOKEN beállítás.');
+  const res = await fetch(cfg.backgroundUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-fieldfact-token': cfg.internalToken },
+    body: JSON.stringify({ trigger, actorName }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (res.status !== 202 && !res.ok) throw new Error(`A háttérszinkron nem indult el (HTTP ${res.status}).`);
+}
 
 export const minicrmScheduledSync = onSchedule({ schedule: 'every 10 minutes', timeZone: 'Europe/Budapest', region: REGION }, async () => {
   if (!minicrmConfig().scheduleEnabled) return; // élesítésig kikapcsolva (MINICRM_SYNC_ENABLED=true kapcsolja be)
   await runMinicrmSyncOnce({ trigger: 'schedule', actorName: 'Ütemezett szinkron' });
 });
 
-function tokenOk(given: string, expected: string): boolean {
+export function tokenOk(given: string, expected: string): boolean {
   if (!expected || !given) return false;
   const a = Buffer.from(given);
   const b = Buffer.from(expected);
@@ -479,27 +526,23 @@ function tokenOk(given: string, expected: string): boolean {
  * Formátum: { Id, Type: "Project", Data: { Id, CategoryId, StatusId, ... } }.
  * Hitelesítés: ?token= vagy X-FieldFact-Token fejléc (MINICRM_WEBHOOK_TOKEN).
  */
-export const minicrmWebhook = onRequest({ region: REGION, cors: false }, async (req, res) => {
-  if (req.method !== 'POST') {
-    res.status(405).json({ ok: false, error: 'Csak POST.' });
-    return;
-  }
-  const given = String(req.get('x-fieldfact-token') ?? req.query.token ?? '');
-  if (!tokenOk(given, minicrmConfig().webhookToken)) {
-    res.status(401).json({ ok: false, error: 'Érvénytelen token.' });
-    return;
-  }
-  const body = (typeof req.body === 'string' ? safeJson(req.body) : req.body) as { Id?: unknown; Data?: MiniCrmProject } | null;
+export interface WebhookInput {
+  method: string;
+  token: string;
+  /** Feldolgozott JSON törzs vagy nyers szöveg. */
+  body: unknown;
+}
+
+/** Webhook feldolgozása futtatókörnyezettől függetlenül (Firebase onRequest és Netlify közös magja). */
+export async function handleMinicrmWebhook(input: WebhookInput): Promise<{ status: number; body: Record<string, unknown> }> {
+  if (input.method !== 'POST') return { status: 405, body: { ok: false, error: 'Csak POST.' } };
+  if (!tokenOk(input.token, minicrmConfig().webhookToken)) return { status: 401, body: { ok: false, error: 'Érvénytelen token.' } };
+  const raw = typeof input.body === 'string' ? safeJson(input.body) : input.body;
+  const body = raw as { Id?: unknown; Data?: MiniCrmProject } | null;
   const data = (body?.Data ?? body) as MiniCrmProject | null;
   const id = String(data?.Id ?? body?.Id ?? '');
-  if (!/^\d+$/.test(id)) {
-    res.status(400).json({ ok: false, error: 'Hiányzó vagy hibás adatlap-azonosító.' });
-    return;
-  }
-  if (String(data?.CategoryId ?? MINICRM_CATEGORY_ID) !== MINICRM_CATEGORY_ID) {
-    res.status(200).json({ ok: true, ignored: 'nem Munkalap modul' });
-    return;
-  }
+  if (!/^\d+$/.test(id)) return { status: 400, body: { ok: false, error: 'Hiányzó vagy hibás adatlap-azonosító.' } };
+  if (String(data?.CategoryId ?? MINICRM_CATEGORY_ID) !== MINICRM_CATEGORY_ID) return { status: 200, body: { ok: true, ignored: 'nem Munkalap modul' } };
   let statusId = String(data?.StatusId ?? '');
   if (!/^\d+$/.test(statusId)) {
     // Státusz nélküli esemény: a listából döntjük el, hatókörben van-e (különben tévesen lezárnánk).
@@ -507,7 +550,17 @@ export const minicrmWebhook = onRequest({ region: REGION, cors: false }, async (
     statusId = list.some((p) => p.Id === id) ? MINICRM_SYNC_STATUS_IDS[0] : 'out_of_scope';
   }
   const result = await runMinicrmSyncOnce({ trigger: 'webhook', actorName: 'Webhook', project: { id, statusId, data: data ?? undefined } });
-  res.status(result.errors.length ? 502 : 200).json({ ok: result.errors.length === 0, ...result });
+  return { status: result.errors.length ? 502 : 200, body: { ok: result.errors.length === 0, ...result } };
+}
+
+/**
+ * Webhook: a MiniCRM (vagy a meglévő Make.com „MiniCRM munkalap” forgatókönyv) adatlap-eseménye.
+ * Formátum: { Id, Type: "Project", Data: { Id, CategoryId, StatusId, ... } }.
+ * Hitelesítés: ?token= vagy X-FieldFact-Token fejléc (MINICRM_WEBHOOK_TOKEN).
+ */
+export const minicrmWebhook = onRequest({ region: REGION, cors: false }, async (req, res) => {
+  const r = await handleMinicrmWebhook({ method: req.method, token: String(req.get('x-fieldfact-token') ?? req.query.token ?? ''), body: req.body });
+  res.status(r.status).json(r.body);
 });
 
 function safeJson(s: string): unknown {

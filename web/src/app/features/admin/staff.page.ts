@@ -14,7 +14,7 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
   imports: [ReactiveFormsModule, FormsModule, PageHeaderComponent, ...UI],
   template: `
     <div class="container ff-main">
-      <ff-page-header title="Munkatársak és hozzáférések" description="Szerepkörök, hozzáférés és meghívók. A meghívott a levélben kapott linken állítja be a jelszavát." />
+      <ff-page-header title="Munkatársak és hozzáférések" description="Szerepkörök, hozzáférés és meghívók. A meghívott a jelszóbeállító linken állítja be a jelszavát." />
       <div class="row g-3">
         <div class="col-lg-8">
           @if (users() === undefined) { <ff-loading /> }
@@ -51,11 +51,23 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
             </div>
           }
           @if (error()) { <div class="alert alert-danger mt-3" role="alert">{{ error() }}</div> }
+          @if (setup(); as s) {
+            <div class="ff-card mt-3" role="status" data-testid="setup-link">
+              <h2 class="h6 mb-2">Jelszóbeállító link: {{ s.email }}</h2>
+              <p class="small ff-muted mb-2">A FieldFact nem küld levelet. Juttasd el ezt a linket a munkatársnak, vagy küldess vele a Firebase saját jelszó-visszaállító levelét.</p>
+              <div class="input-group input-group-sm mb-2">
+                <input class="form-control" [value]="s.link" readonly aria-label="Jelszóbeállító link" />
+                <button type="button" class="btn btn-outline-secondary" (click)="copyLink(s.link)"><i class="bi bi-clipboard me-1" aria-hidden="true"></i>Másolás</button>
+              </div>
+              <button type="button" class="btn btn-sm btn-link px-0" (click)="sendFirebaseEmail(s.email)" [disabled]="busy()">Jelszó-levél küldése a Firebase-szel</button>
+              <button type="button" class="btn btn-sm btn-link" (click)="setup.set(null)">Bezárás</button>
+            </div>
+          }
         </div>
         <div class="col-lg-4">
           <form class="ff-card" [formGroup]="invite" (ngSubmit)="sendInvite()" novalidate aria-labelledby="inv-title">
             <h2 id="inv-title" class="h5">Munkatárs meghívása</h2>
-            <p class="small ff-muted">A meghívott e-mailben kap egy linket, amellyel beállítja a jelszavát.</p>
+            <p class="small ff-muted">A meghívott egy linket kap, amellyel beállítja a jelszavát.</p>
             <div class="mb-2"><label class="form-label" for="i-name">Név *</label><input id="i-name" class="form-control" formControlName="displayName" /></div>
             <div class="mb-2"><label class="form-label" for="i-email">E-mail *</label><input id="i-email" type="email" class="form-control" formControlName="email" [class.is-invalid]="invite.controls.email.touched && invite.controls.email.invalid" /><div class="invalid-feedback">Érvényes e-mail-cím kell.</div></div>
             <fieldset class="mb-3">
@@ -128,10 +140,33 @@ export class StaffPage {
       this.toast.show(active ? `${u.displayName} hozzáférése engedélyezve.` : `${u.displayName} hozzáférése letiltva.`);
     });
   }
+  /** Levélküldés nélküli üzemben (éles) a szerver a linket adja vissza: az admin juttatja el. */
+  protected readonly setup = signal<{ email: string; link: string } | null>(null);
+  private afterLink(email: string, link: string | undefined, sentText: string) {
+    if (link) {
+      this.setup.set({ email, link });
+      this.toast.show(`Jelszóbeállító link elkészült: ${email}`);
+    } else {
+      this.setup.set(null);
+      this.toast.show(sentText);
+    }
+  }
+  copyLink(link: string) {
+    void navigator.clipboard?.writeText(link).then(
+      () => this.toast.show('Link a vágólapon.'),
+      () => this.error.set('A másolás nem sikerült, jelöld ki a linket kézzel.'),
+    );
+  }
+  sendFirebaseEmail(email: string) {
+    return this.run(async () => {
+      await this.ops.sendPasswordEmail(email);
+      this.toast.show(`Jelszó-visszaállító levél elküldve: ${email}`);
+    });
+  }
   resend(u: StaffUser) {
     return this.run(async () => {
-      await this.ops.resendInvite(u.uid);
-      this.toast.show(`Jelszóbeállító link elküldve: ${u.email}`);
+      const r = await this.ops.resendInvite(u.uid);
+      this.afterLink(u.email, r.setupLink, `Jelszóbeállító link elküldve: ${u.email}`);
     });
   }
   sendInvite() {
@@ -143,9 +178,10 @@ export class StaffPage {
     }
     return this.run(async () => {
       const v = this.invite.getRawValue();
-      await this.ops.inviteStaff({ email: v.email.trim().toLowerCase(), displayName: v.displayName.trim(), roles: this.inviteRoles() });
+      const email = v.email.trim().toLowerCase();
+      const r = await this.ops.inviteStaff({ email, displayName: v.displayName.trim(), roles: this.inviteRoles() });
       this.invite.reset();
-      this.toast.show(`Meghívó elküldve: ${v.email}`);
+      this.afterLink(email, r.setupLink, `Meghívó elküldve: ${v.email}`);
     });
   }
 }

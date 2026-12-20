@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
-import { httpsCallable } from 'firebase/functions';
+import { httpsCallable, httpsCallableFromURL } from 'firebase/functions';
+import { sendPasswordResetEmail } from 'firebase/auth';
 import { collection, limit, orderBy, query } from 'firebase/firestore';
 import type { Observable } from 'rxjs';
 import type { SyncRun } from '@shared';
@@ -13,7 +14,9 @@ import { base64ToBlob } from '../../ui/ui';
 
 async function call<R>(name: string, data: unknown): Promise<R> {
   try {
-    const res = await httpsCallable(firebase().functions, name)(data);
+    // Élesben (apiBaseUrl) a műveletek Netlify-függvényként futnak, ugyanazzal a callable protokollal (docs/NETLIFY.md).
+    const fn = environment.apiBaseUrl ? httpsCallableFromURL(firebase().functions, `${environment.apiBaseUrl}/api/${name}`) : httpsCallable(firebase().functions, name);
+    const res = await fn(data);
     return res.data as R;
   } catch (e) {
     throw toAppError(e);
@@ -24,13 +27,22 @@ async function call<R>(name: string, data: unknown): Promise<R> {
 @Injectable()
 export class FirebaseOperationsApi extends OperationsApi {
   async inviteStaff(input: { email: string; displayName: string; roles: Role[] }) {
-    await call('inviteStaff', input);
+    const r = await call<{ uid: string; setupLink?: string }>('inviteStaff', input);
+    return { setupLink: r?.setupLink };
   }
   async updateStaff(input: { uid: string; roles?: Role[]; active?: boolean; displayName?: string }) {
     await call('updateStaff', input);
   }
   async resendInvite(uid: string) {
-    await call('resendInvite', { uid });
+    const r = await call<{ ok: true; setupLink?: string }>('resendInvite', { uid });
+    return { setupLink: r?.setupLink };
+  }
+  async sendPasswordEmail(email: string) {
+    try {
+      await sendPasswordResetEmail(firebase().auth, email);
+    } catch (e) {
+      throw toAppError(e);
+    }
   }
   async saveTechnicianProfile(input: { uid: string; areaIds: string[]; skillIds: string[]; workingHours: WeeklyHours }) {
     await call('saveTechnicianProfile', input);

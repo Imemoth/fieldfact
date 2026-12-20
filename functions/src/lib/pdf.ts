@@ -5,8 +5,8 @@ import { VISIT_OUTCOME_LABELS, VISIT_STATUS_LABELS, WORK_ORDER_STATUS_LABELS } f
 import { formatDateTimeHu, formatRangeHu } from '../../../shared/src/time';
 import type { VisitOutcome, VisitStatus, WorkOrderStatus } from '../../../shared/src/model';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const Roboto = require('pdfmake/fonts/Roboto');
+// ESM és CommonJS csomagolásban is működik (Firebase: cjs, Netlify: esm); a pdfmake külső modul marad.
+import Roboto from 'pdfmake/fonts/Roboto.js';
 let fontsReady = false;
 function ensureFonts() {
   if (fontsReady) return;

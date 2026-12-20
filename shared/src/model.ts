@@ -190,7 +190,7 @@ export interface DomainEvent {
 
 export interface SyncRun {
   id: string;
-  trigger: 'schedule' | 'manual' | 'webhook';
+  trigger: 'schedule' | 'manual' | 'webhook' | 'initial';
   actorName: string;
   projectId: string | null;
   startedAt: Date;

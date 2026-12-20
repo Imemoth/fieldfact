@@ -9,7 +9,7 @@ import { errorText } from '../../core/errors';
 import { UI } from '../../ui/ui';
 import { PageHeaderComponent } from '../../ui/page-header.component';
 
-const TRIGGER_LABELS: Record<SyncRun['trigger'], string> = { schedule: 'Ütemezett', manual: 'Kézi', webhook: 'Webhook' };
+const TRIGGER_LABELS: Record<SyncRun['trigger'], string> = { schedule: 'Ütemezett', manual: 'Kézi', webhook: 'Webhook', initial: 'Kezdeti betöltés' };
 
 /** MiniCRM Munkalap → FieldFact szinkron: futások, kézi indítás, telepítő-párosítás (docs/MINICRM-SYNC.md). */
 @Component({
@@ -145,8 +145,9 @@ export class MinicrmPage {
       this.busy.set(false);
     }
   }
-  private report(r: { created: number; updated: number; cancelled: number; errors: string[]; skipped?: boolean }) {
-    if (r.skipped) this.toast.show('Már fut egy szinkron, próbáld újra néhány perc múlva.', 'danger');
+  private report(r: { created: number; updated: number; cancelled: number; errors: string[]; skipped?: boolean; queued?: boolean }) {
+    if (r.queued) this.toast.show('A teljes szinkron elindult a háttérben (néhány perc). Az eredmény a futások között jelenik meg.');
+    else if (r.skipped) this.toast.show('Már fut egy szinkron, próbáld újra néhány perc múlva.', 'danger');
     else if (r.errors.length) this.toast.show(`Szinkron hibával zárult (${r.errors.length}). Részletek a futások között.`, 'danger');
     else this.toast.show(`Szinkron kész: ${r.created} új, ${r.updated} frissült, ${r.cancelled} visszavonva.`);
   }
