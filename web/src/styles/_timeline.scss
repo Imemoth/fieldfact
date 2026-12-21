@@ -223,3 +223,10 @@ body.ff-dragging, body.ff-dragging * { cursor: grabbing !important; user-select:
 .ff-tl-ev-conflict { color: var(--bs-danger, #dc3545); font-weight: 600; font-size: .7rem; }
 .ff-week .ff-week-chip.conflict { border-left-color: var(--bs-danger, #dc3545); box-shadow: inset 0 0 0 1px var(--bs-danger, #dc3545); }
 .ff-week .ff-week-chip.conflict .bi { color: var(--bs-danger, #dc3545); }
+
+/* Menetidős segéd: területen kívüli technikus csak tájékoztatásul */
+.ff-travel-off td { opacity: 0.55; }
+.ff-tl-travel { position: absolute; z-index: 2; font-size: 0.68rem; line-height: 1; padding: 1px 4px; border-radius: 4px; background: var(--ff-surface, rgba(0, 0, 0, 0.55)); color: var(--bs-body-color); white-space: nowrap; pointer-events: auto; transform: translateX(-100%); }
+.ff-tl-travel.tight { background: var(--bs-danger, #dc3545); color: #fff; }
+.ff-tl-travel { top: 2px; }
+.ff-tl-travel.vert { top: auto; transform: translateY(-100%); left: 2px; }

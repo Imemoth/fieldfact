@@ -1,7 +1,7 @@
 import type { Provider } from '@angular/core';
-import { AuthPort, CatalogRepository, CustomerRepository, DevMailboxApi, MinicrmSyncApi, OperationsApi, PublicBookingApi, StaffRepository, VisitRepository, WorkOrderRepository } from '../../core/ports';
+import { AuthPort, CatalogRepository, CustomerRepository, DevMailboxApi, MinicrmSyncApi, OperationsApi, PublicBookingApi, StaffRepository, TravelApi, VisitRepository, WorkOrderRepository } from '../../core/ports';
 import { FirebaseAuthAdapter } from './firebase-auth.adapter';
-import { EmulatorDevMailboxApi, FirebaseMinicrmSyncApi, FirebaseOperationsApi, FirebasePublicBookingApi } from './firebase-operations';
+import { EmulatorDevMailboxApi, FirebaseMinicrmSyncApi, FirebaseOperationsApi, FirebasePublicBookingApi, FirebaseTravelApi } from './firebase-operations';
 import { FirebaseCatalogRepository, FirebaseCustomerRepository, FirebaseStaffRepository, FirebaseVisitRepository, FirebaseWorkOrderRepository } from './firebase-repositories';
 
 /** Egyetlen hely, ahol a portok Firebase-implementációja kiválasztódik (R-21). */
@@ -17,5 +17,6 @@ export function provideFirebaseData(): Provider[] {
     { provide: PublicBookingApi, useClass: FirebasePublicBookingApi },
     { provide: DevMailboxApi, useClass: EmulatorDevMailboxApi },
     { provide: MinicrmSyncApi, useClass: FirebaseMinicrmSyncApi },
+    { provide: TravelApi, useClass: FirebaseTravelApi },
   ];
 }

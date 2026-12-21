@@ -17,9 +17,10 @@ import {
   type SchedTechnician,
   type Skill,
   type TechnicianProfile,
+  type TravelOption,
   type WorkOrder,
 } from '@shared';
-import { OperationsApi, type SuggestedSlotDto } from '../../core/ports';
+import { OperationsApi, TravelApi, type SuggestedSlotDto, type TravelOptionsDto } from '../../core/ports';
 import { ToastService } from '../../core/toast.service';
 import { errorText, toAppError } from '../../core/errors';
 import { UI } from '../../ui/ui';
@@ -43,9 +44,52 @@ const TIMES = Array.from({ length: ((20 - 6) * 60) / SLOT_STEP_MINUTES + 1 }, (_
         <li class="nav-item" role="presentation">
           <button type="button" class="nav-link" role="tab" [class.active]="tab() === 'manual'" [attr.aria-selected]="tab() === 'manual'" (click)="tab.set('manual')">Kézi kiosztás</button>
         </li>
+        <li class="nav-item" role="presentation">
+          <button type="button" class="nav-link" role="tab" [class.active]="tab() === 'travel'" [attr.aria-selected]="tab() === 'travel'" (click)="tab.set('travel')" data-testid="tab-travel"><i class="bi bi-car-front me-1" aria-hidden="true"></i>Menetidő</button>
+        </li>
       </ul>
 
-      @if (tab() === 'suggest') {
+      @if (tab() === 'travel') {
+        <div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+          <div>
+            <label class="form-label small mb-0" for="t-date">Nap</label>
+            <input id="t-date" type="date" class="form-control" [(ngModel)]="travelDate" [min]="today" />
+          </div>
+          <div>
+            <label class="form-label small mb-0" for="t-time">Tervezett kezdés</label>
+            <select id="t-time" class="form-select" [(ngModel)]="travelTime">
+              <option value="">nap vége (utolsó munka után)</option>
+              @for (t of times; track t) { <option [value]="t">{{ t }}</option> }
+            </select>
+          </div>
+          <button type="button" class="btn btn-ff" (click)="loadTravel()" [disabled]="travelBusy()" data-testid="travel-load"><i class="bi bi-signpost-split me-1" aria-hidden="true"></i>Menetidők számolása</button>
+        </div>
+        @if (travelBusy()) { <ff-loading text="Menetidők számolása…" /> }
+        @if (travel(); as tr) {
+          @for (n of tr.notes; track $index) { <div class="alert alert-info small py-2" role="status">{{ n }}</div> }
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-1" data-testid="travel-table">
+              <thead><tr><th>Technikus</th><th>Honnan indul</th><th class="text-nowrap">Indulás</th><th class="text-nowrap">Menetidő</th><th class="text-nowrap">Legkorábbi érkezés</th><th></th></tr></thead>
+              <tbody>
+                @for (o of tr.options; track o.technicianId) {
+                  <tr [class.ff-travel-off]="!o.eligible" [attr.title]="o.eligible ? null : 'Nem választható: ' + o.ineligibleReason" data-testid="travel-row">
+                    <td class="text-nowrap fw-semibold">{{ o.technicianName }}
+                      @if (!o.eligible) { <div class="small fw-normal">területen / kompetencián kívül</div> }
+                      @if (o.visitsToday) { <div class="small fw-normal ff-muted">{{ o.visitsToday }} munka aznap</div> }
+                    </td>
+                    <td class="small">{{ o.worksToday ? o.origin.label : 'Aznap nem dolgozik' }}</td>
+                    <td class="text-nowrap">{{ o.origin.departAt !== null ? time(o.origin.departAt) : '–' }}</td>
+                    <td class="text-nowrap">@if (o.travelMinutes !== null) { {{ o.travelMinutes }} perc@if (o.estimated) { <span class="ff-muted small" title="Légvonalbeli becslés"> (becslés)</span> } } @else { – }</td>
+                    <td class="text-nowrap fw-semibold">{{ o.earliestArrival !== null && o.worksToday ? time(o.earliestArrival) : '–' }}</td>
+                    <td class="text-end">@if (o.eligible && o.worksToday) { <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" (click)="prefillManual(o)">Kézi kiosztás</button> }</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="small ff-muted mb-0">Autós menetidő az előző munka helyszínéről (reggel a lakhely településéről), Budapesten csúcsidőben (7–9, 15–18 óra) +20%-kal. Becslés, rangsorolásra való. A szürke sorok tájékoztatásul látszanak, nekik nem osztható ki. Térkép: © OpenStreetMap-közreműködők, menetidő: openrouteservice.</p>
+        }
+      } @else if (tab() === 'suggest') {
         <div class="d-flex flex-wrap gap-2 align-items-end mb-3">
           <div>
             <label class="form-label small mb-0" for="s-from">Ettől a naptól</label>
@@ -153,6 +197,7 @@ const TIMES = Array.from({ length: ((20 - 6) * 60) / SLOT_STEP_MINUTES + 1 }, (_
 })
 export class SchedulingPanelComponent {
   private readonly ops = inject(OperationsApi);
+  private readonly travelApi = inject(TravelApi);
   private readonly toast = inject(ToastService);
   wo = input.required<WorkOrder>();
   technicians = input.required<TechnicianProfile[]>();
@@ -161,7 +206,7 @@ export class SchedulingPanelComponent {
 
   protected readonly times = TIMES;
   protected readonly today = localDateOf(Date.now());
-  protected readonly tab = signal<'suggest' | 'manual'>('suggest');
+  protected readonly tab = signal<'suggest' | 'manual' | 'travel'>('suggest');
   protected readonly busy = signal(false);
   protected readonly suggestBusy = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -176,6 +221,10 @@ export class SchedulingPanelComponent {
   protected readonly conflictPending = signal<{ technicianId: string; start: number; message: string } | null>(null);
   private readonly searched = signal<{ from: string; to: string } | null>(null);
   protected manualDate: LocalDate = addDays(this.today, 1);
+  protected travelDate: LocalDate = addDays(this.today, 1);
+  protected travelTime = '';
+  protected readonly travel = signal<TravelOptionsDto | null>(null);
+  protected readonly travelBusy = signal(false);
   protected manualTime = '09:00';
 
   private readonly job = computed<JobSpec>(() => ({
@@ -249,6 +298,30 @@ export class SchedulingPanelComponent {
     const r = this.searched();
     this.fromDate = r ? addDays(r.to, 1) : addDays(this.fromDate, this.days);
     return this.suggest();
+  }
+
+  async loadTravel() {
+    this.travelBusy.set(true);
+    this.error.set(null);
+    try {
+      this.travel.set(await this.travelApi.travelOptions({ workOrderId: this.wo().id, date: this.travelDate, ...(this.travelTime ? { start: zonedMs(this.travelDate, this.travelTime) } : {}) }));
+    } catch (e) {
+      this.error.set(errorText(e));
+    } finally {
+      this.travelBusy.set(false);
+    }
+  }
+
+  /** A legkorábbi érkezést a következő idősávra kerekítve átviszi a kézi kiosztásba. */
+  prefillManual(o: TravelOption) {
+    this.manualTech.set(o.technicianId);
+    this.manualDate = this.travelDate;
+    const at = this.travelTime ? zonedMs(this.travelDate, this.travelTime) : (o.earliestArrival ?? zonedMs(this.travelDate, '08:00'));
+    const step = SLOT_STEP_MINUTES * 60_000;
+    const rounded = Math.ceil(at / step) * step;
+    const hhmm = formatTimeHu(rounded);
+    this.manualTime = this.times.includes(hhmm) ? hhmm : this.manualTime;
+    this.tab.set('manual');
   }
 
   manual() {

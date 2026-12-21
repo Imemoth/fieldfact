@@ -43,6 +43,13 @@ const STATUS_ICON: Record<string, string> = {
  * Napi idővonal (V11-01/02): egy komponens, két tengely. Vízszintesen a technikusok sorok,
  * függőlegesen oszlopok; minden méret a közös TimeScale-ből jön (pontosan időarányos kártyák).
  */
+export interface TravelLegView {
+  minutes: number | null;
+  gapMinutes: number | null;
+  estimated?: boolean;
+  fromLabel: string;
+}
+
 @Component({
   selector: 'ff-day-timeline',
   imports: [MonogramComponent],
@@ -86,6 +93,14 @@ const STATUS_ICON: Record<string, string> = {
                   @if (e.bufSize > e.size) { <div class="ff-tl-buffer" [style]="place(e.bufPos, e.bufSize)" aria-hidden="true"></div> }
                 }
                 @for (e of r.events; track e.v.id) {
+                  @if (e.travel; as t) {
+                    @if (t.minutes !== null) {
+                      <span class="ff-tl-travel" [class.vert]="axis() === 'vertical'" [class.tight]="t.tight" [style]="at(e.pos)" data-testid="visit-travel"
+                            [title]="'Menetidő ide: ' + t.minutes + ' perc' + (t.estimated ? ' (légvonalbeli becslés)' : '') + ', innen: ' + t.fromLabel + (t.gapMinutes !== null ? '; rendelkezésre áll: ' + t.gapMinutes + ' perc' : '') + (t.tight ? ' – nem fér bele!' : '')">
+                        <i class="bi bi-car-front" aria-hidden="true"></i> {{ t.minutes }}′
+                      </span>
+                    }
+                  }
                   <button type="button" class="ff-tl-ev st-{{ e.v.status }} sz-{{ e.sz }}" [class.dim]="e.dim" [class.conflict]="!!e.conflict" [class.selected]="selectedVisitId() === e.v.id" [class.movable]="e.movable"
                           [style]="place(e.pos, e.size)" [attr.data-visit-id]="e.v.id" [attr.aria-label]="e.aria" [title]="e.aria"
                           (click)="$event.stopPropagation(); selectVisit.emit({ visit: e.v, el: $any($event.currentTarget) })"
@@ -129,6 +144,8 @@ export class DayTimelineComponent {
   now = input<number>(Date.now());
   ghost = input<Ghost | null>(null);
   placementMode = input(false);
+  /** Menetidő a kiszállásig (célkiszállás azonosítója szerint), menetidős segéd. */
+  travelLegs = input<Map<string, TravelLegView> | null>(null);
 
   selectVisit = output<{ visit: Visit; el: HTMLElement }>();
   dragVisit = output<{ visit: Visit; event: PointerEvent; grabOffsetMs: number }>();
@@ -169,6 +186,7 @@ export class DayTimelineComponent {
     for (const v of this.dayVisits()) byTech.set(v.technicianId, [...(byTech.get(v.technicianId) ?? []), v]);
     const now = this.now();
     const conflicts = visitConflicts(this.dayVisits());
+    const legs = this.travelLegs();
     return this.technicians().map((tech) => {
       const vs = (byTech.get(tech.uid) ?? []).sort((a, b) => +a.start - +b.start);
       const absences = (tech.absences ?? [])
@@ -195,8 +213,10 @@ export class DayTimelineComponent {
           const time = `${formatTimeHu(v.start)}–${formatTimeHu(v.end)}`;
           const statusLabel = VISIT_STATUS_LABELS[v.status];
           const conflict = conflicts.get(v.id) ?? null;
+          const leg = legs?.get(v.id) ?? null;
           return {
             v,
+            travel: leg ? { ...leg, tight: leg.minutes !== null && leg.gapMinutes !== null && leg.minutes > leg.gapMinutes } : null,
             conflict,
             conflictText: conflict ? describeVisitConflict(conflict) : '',
             pos: s.pos(+v.start),

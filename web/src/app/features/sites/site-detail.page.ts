@@ -1,10 +1,11 @@
-import { Component, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, of, switchMap } from 'rxjs';
 import { POSTAL_CODE_RE, VISIT_OUTCOME_LABELS, type DomainEvent, type Site, type Visit, type WorkOrder } from '@shared';
-import { CustomerRepository, VisitRepository, WorkOrderRepository } from '../../core/ports';
+import { CustomerRepository, TravelApi, VisitRepository, WorkOrderRepository } from '../../core/ports';
+import { SessionService } from '../../core/session.service';
 import { ToastService } from '../../core/toast.service';
 import { errorText } from '../../core/errors';
 import { UI } from '../../ui/ui';
@@ -38,6 +39,29 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
               @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
               <button class="btn btn-primary" [disabled]="busy()">Mentés</button>
             </form>
+            <section class="ff-card mt-3" aria-labelledby="h-geo" data-testid="site-geo">
+              <h2 id="h-geo" class="h5">Helymeghatározás</h2>
+              @if (s.geo) {
+                <p class="small mb-2">
+                  {{ s.geoStatus === 'manual' ? 'Kézzel megadva' : 'Címkeresésből' }}: {{ s.geo.lat.toFixed(5) }}, {{ s.geo.lng.toFixed(5) }}
+                  · <a [href]="'https://www.openstreetmap.org/?mlat=' + s.geo.lat + '&mlon=' + s.geo.lng + '#map=17/' + s.geo.lat + '/' + s.geo.lng" target="_blank" rel="noopener">megnézem a térképen ↗</a>
+                </p>
+                @if (s.geoLabel && s.geoStatus !== 'manual') { <p class="small ff-muted mb-2">Talált cím: {{ s.geoLabel }}</p> }
+              } @else if (s.geoStatus === 'not_found') {
+                <p class="small text-warning mb-2">A címkereső nem találta ezt a címet. Add meg kézzel a koordinátát.</p>
+              } @else {
+                <p class="small ff-muted mb-2">Még nincs koordináta: a következő szinkronnál, vagy az első menetidő-számolásnál automatikusan elkészül.</p>
+              }
+              @if (canEditGeo()) {
+                <label class="form-label small mb-0" for="s-geo">Koordináta kézzel (szélesség, hosszúság)</label>
+                <div class="d-flex gap-2 flex-wrap">
+                  <input id="s-geo" class="form-control" style="max-width: 16rem" [value]="geoText()" (input)="geoText.set($any($event.target).value)" placeholder="pl. 47.49791, 19.04023" />
+                  <button type="button" class="btn btn-outline-secondary" (click)="saveGeo(s.id)" [disabled]="geoBusy()">Mentés</button>
+                  @if (s.geoStatus === 'manual' || s.geoStatus === 'not_found') { <button type="button" class="btn btn-link" (click)="resetGeo(s.id)" [disabled]="geoBusy()">Újrakeresés a cím alapján</button> }
+                </div>
+                <div class="small ff-muted mt-1">Tipp: a térképen jobb kattintással kimásolható a pont koordinátája.</div>
+              }
+            </section>
           </div>
           <div class="col-lg-7">
             <section class="ff-card mb-3" aria-labelledby="h-visits">
@@ -82,6 +106,35 @@ export class SiteDetailPage {
   private readonly woRepo = inject(WorkOrderRepository);
   private readonly visitRepo = inject(VisitRepository);
   private readonly toast = inject(ToastService);
+  private readonly travelApi = inject(TravelApi);
+  private readonly session = inject(SessionService);
+  protected readonly canEditGeo = computed(() => this.session.roles().includes('dispatcher'));
+  protected readonly geoText = signal('');
+  protected readonly geoBusy = signal(false);
+
+  async saveGeo(siteId: string) {
+    const m = /^\s*(-?\d+(?:[.,]\d+)?)\s*[,; ]\s*(-?\d+(?:[.,]\d+)?)\s*$/.exec(this.geoText());
+    if (!m) {
+      this.toast.show('Formátum: szélesség, hosszúság (pl. 47.49791, 19.04023).', 'danger');
+      return;
+    }
+    await this.runGeo(() => this.travelApi.setSiteLocation(siteId, { lat: Number(m[1].replace(',', '.')), lng: Number(m[2].replace(',', '.')) }), 'Koordináta mentve.');
+    this.geoText.set('');
+  }
+  resetGeo(siteId: string) {
+    return this.runGeo(() => this.travelApi.setSiteLocation(siteId, null), 'Újrakeresés kész.');
+  }
+  private async runGeo(fn: () => Promise<unknown>, ok: string) {
+    this.geoBusy.set(true);
+    try {
+      await fn();
+      this.toast.show(ok);
+    } catch (e) {
+      this.toast.show(errorText(e), 'danger');
+    } finally {
+      this.geoBusy.set(false);
+    }
+  }
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   private readonly id$ = toObservable(this.id);

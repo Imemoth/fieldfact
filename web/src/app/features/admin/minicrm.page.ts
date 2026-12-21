@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { compareHu, type SyncRun, type TechnicianProfile } from '@shared';
-import { MinicrmSyncApi, StaffRepository } from '../../core/ports';
+import { MinicrmSyncApi, StaffRepository, TravelApi, type GeocodeStatusDto } from '../../core/ports';
 import { SessionService } from '../../core/session.service';
 import { ToastService } from '../../core/toast.service';
 import { errorText } from '../../core/errors';
@@ -67,6 +67,21 @@ const TRIGGER_LABELS: Record<SyncRun['trigger'], string> = { schedule: 'Ütemeze
               <button class="btn btn-ff text-nowrap" [disabled]="busy() || !oneId.trim()">Szinkron</button>
             </form>
           </section>
+          <section class="ff-card mt-3" aria-labelledby="geo-title" data-testid="geo-status">
+            <h2 id="geo-title" class="ff-group-title"><i class="bi bi-geo-alt" aria-hidden="true"></i>Helyszín-koordináták</h2>
+            <p class="small ff-muted">A menetidőhöz és a térképhez a helyszínek címét koordinátára fordítjuk (openrouteservice, napi kb. 1000 keresés). A szinkron a maradék idejében magától is halad.</p>
+            @if (geo(); as g) {
+              <ul class="list-unstyled small mb-2">
+                <li>Összes helyszín: <strong>{{ g.total }}</strong></li>
+                <li>Megtalálva: <strong>{{ g.ok }}</strong> · kézzel megadva: <strong>{{ g.manual }}</strong></li>
+                <li>Nem található: <strong>{{ g.notFound }}</strong> · feldolgozásra vár: <strong data-testid="geo-pending">{{ g.pending }}</strong></li>
+              </ul>
+              @if (!g.orsEnabled) { <div class="ff-callout small mb-2">A címkereső nincs beállítva (ORS_API_KEY hiányzik).</div> }
+              @if (session.has('admin') || session.has('dispatcher')) {
+                <button type="button" class="btn btn-sm btn-primary" data-testid="geo-run" (click)="runGeocode()" [disabled]="busy() || !g.orsEnabled || !g.pending">Hiányzók feldolgozása</button>
+              }
+            } @else { <ff-loading /> }
+          </section>
         </div>
 
         <div class="col-lg-5">
@@ -103,6 +118,8 @@ export class MinicrmPage {
   private readonly api = inject(MinicrmSyncApi);
   private readonly staff = inject(StaffRepository);
   private readonly toast = inject(ToastService);
+  private readonly travel = inject(TravelApi);
+  protected readonly geo = signal<GeocodeStatusDto | null>(null);
   protected readonly session = inject(SessionService);
   protected readonly runs = toSignal(this.api.runs());
   private readonly allTechs = toSignal(this.staff.technicians());
@@ -124,6 +141,24 @@ export class MinicrmPage {
   private readonly drafts = signal<Record<string, string>>({});
   protected oneId = '';
 
+  constructor() {
+    void this.loadGeo();
+  }
+  private async loadGeo() {
+    try {
+      this.geo.set(await this.travel.geocodeStatus());
+    } catch {
+      /* a kártya töltőben marad; a szinkron oldal többi része működik */
+    }
+  }
+  runGeocode() {
+    return this.run(async () => {
+      const r = await this.travel.geocodeSites();
+      if (r.error) throw new Error(r.error);
+      this.toast.show(r.queued ? 'A címek feldolgozása elindult a háttérben (néhány perc).' : `Feldolgozva: ${r.geocoded} megtalálva, ${r.notFound} nem található, ${r.remaining} maradt.`);
+      await this.loadGeo();
+    });
+  }
   triggerLabel(r: SyncRun) {
     return TRIGGER_LABELS[r.trigger] ?? r.trigger;
   }

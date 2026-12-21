@@ -33,6 +33,42 @@ export interface FakeState {
 }
 
 export const FAKE_AUTH = { systemId: 'demo', apiKey: 'demo-api-key' };
+export const FAKE_ORS_KEY = 'demo-ors-key';
+
+/** Determinisztikus „koordináta” irányítószámból (a teszteknek elég, hogy közeli számok közel legyenek). */
+export function fakeGeoOf(text: string): { lat: number; lng: number } | null {
+  if (/nincsilyen/i.test(text)) return null;
+  const pc = /\b(\d{4})\b/.exec(text)?.[1];
+  const known: Record<string, [number, number]> = { budapest: [47.4979, 19.0402], 'érd': [47.3919, 18.9046], 'pécs': [46.0727, 18.2323], 'győr': [47.6875, 17.6504] };
+  const town = Object.keys(known).find((k) => text.toLowerCase().includes(k));
+  if (!pc && town) return { lat: known[town][0], lng: known[town][1] };
+  if (!pc) return null;
+  const n = Number(pc);
+  return { lat: 46 + (n % 1000) / 500, lng: 17 + Math.floor(n / 1000) * 0.6 + (n % 100) / 200 };
+}
+
+function fakeOrs(req: import('node:http').IncomingMessage, url: URL, send: (status: number, body: unknown) => void) {
+  if (url.pathname === '/geocode/search') {
+    if (url.searchParams.get('api_key') !== FAKE_ORS_KEY) return send(403, { error: 'Access to this API has been disallowed' });
+    const g = fakeGeoOf(url.searchParams.get('text') ?? '');
+    return send(200, { features: g ? [{ geometry: { type: 'Point', coordinates: [g.lng, g.lat] }, properties: { label: url.searchParams.get('text'), confidence: 0.9 } }] : [] });
+  }
+  if (req.headers.authorization !== FAKE_ORS_KEY) return send(403, { error: 'Access to this API has been disallowed' });
+  let raw = '';
+  req.on('data', (c) => (raw += c));
+  req.on('end', () => {
+    const b = JSON.parse(raw || '{}') as { locations: [number, number][]; sources: number[]; destinations: number[] };
+    const km = (a: [number, number], c: [number, number]) => {
+      const R = 6371;
+      const rad = (d: number) => (d * Math.PI) / 180;
+      const h = Math.sin(rad(c[1] - a[1]) / 2) ** 2 + Math.cos(rad(a[1])) * Math.cos(rad(c[1])) * Math.sin(rad(c[0] - a[0]) / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(h));
+    };
+    // 60 km/h átlag, 1,3-as kerülő.
+    const durations = b.sources.map((s) => b.destinations.map((d) => Math.round((km(b.locations[s], b.locations[d]) * 1.3 / 60) * 3600)));
+    send(200, { durations });
+  });
+}
 const PAGE_SIZE = 100;
 
 export function emptyState(): FakeState {
@@ -48,6 +84,8 @@ export function startFakeMiniCrm(state: FakeState, port = 9988): Promise<Server>
       res.writeHead(status, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(body));
     };
+    // Hamis openrouteservice (menetidős segéd): címkeresés + autós mátrix, determinisztikus koordinátákkal.
+    if (url.pathname === '/geocode/search' || url.pathname === '/v2/matrix/driving-car') return fakeOrs(req, url, send);
     if (req.method !== 'GET') return send(405, { error: 'Csak olvasás' });
     if (req.headers.authorization !== expected) return send(401, { error: 'Unauthorized' });
     const parts = url.pathname.replace(/^\/Api\/R3\//, '').split('/');

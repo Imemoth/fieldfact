@@ -50,6 +50,8 @@ export const col = {
   /** FieldFactben törölt MiniCRM-munkák: a szinkron ezeket nem hozza létre újra. */
   minicrmDeleted: () => db.collection('minicrmDeleted'),
   counters: () => db.collection('counters'),
+  /** Menetidő-gyorsítótár (pontpár → másodperc), menetidős kiosztási segéd. */
+  travelCache: () => db.collection('travelCache'),
 };
 
 export const capacityId = (technicianId: string, localDate: string) => `${technicianId}_${localDate}`;

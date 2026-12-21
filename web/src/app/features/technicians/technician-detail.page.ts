@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { switchMap } from 'rxjs';
 import { WEEKDAY_NAMES_HU, addDays, localDateOf, zonedMs, type TechnicianProfile, type TimeRange, type WeeklyHours } from '@shared';
-import { CatalogRepository, OperationsApi, StaffRepository } from '../../core/ports';
+import { CatalogRepository, OperationsApi, StaffRepository, TravelApi } from '../../core/ports';
 import { ToastService } from '../../core/toast.service';
 import { errorText } from '../../core/errors';
 import { UI } from '../../ui/ui';
@@ -36,6 +36,16 @@ const DAYS: DayKey[] = ['1', '2', '3', '4', '5', '6', '7'];
                   </div>
                 }
               </fieldset>
+              <div class="mb-3">
+                <label class="form-label fs-6 fw-semibold mb-1" for="home-town">Lakhely települése</label>
+                <div class="d-flex gap-2 align-items-start flex-wrap">
+                  <input id="home-town" class="form-control" style="max-width: 18rem" [(ngModel)]="homeTown" placeholder="pl. Érd" maxlength="80" data-testid="home-town" />
+                  <button type="button" class="btn btn-outline-secondary" (click)="saveHome(t.uid)" [disabled]="homeBusy()">Mentés</button>
+                </div>
+                <div class="small ff-muted mt-1">Csak a település (pontos cím nem kell): a nap első munkájához innen számoljuk a menetidőt.
+                  @if (t.homeTown) { @if (t.homeGeo) { <span class="text-success">Helymeghatározás rendben.</span> } @else { <span class="text-warning">A települést nem találtuk a térképen – ellenőrizd az írásmódot.</span> } }
+                </div>
+              </div>
               <fieldset class="mb-3">
                 <legend class="form-label fs-6 fw-semibold">Kompetenciák</legend>
                 @for (s of skills(); track s.id) {
@@ -105,6 +115,9 @@ export class TechnicianDetailPage {
   private readonly staff = inject(StaffRepository);
   private readonly catalog = inject(CatalogRepository);
   private readonly ops = inject(OperationsApi);
+  private readonly travelApi = inject(TravelApi);
+  protected homeTown = '';
+  protected readonly homeBusy = signal(false);
   private readonly toast = inject(ToastService);
   protected readonly days = DAYS;
   protected readonly tech = toSignal<TechnicianProfile | null | undefined>(toObservable(this.id).pipe(switchMap((id) => this.staff.technician(id))));
@@ -131,8 +144,21 @@ export class TechnicianDetailPage {
         this.areaIds.set([...t.areaIds]);
         this.skillIds.set([...t.skillIds]);
         this.hours.set(structuredClone(t.workingHours ?? {}));
+        this.homeTown = t.homeTown ?? '';
       }
     });
+  }
+
+  async saveHome(uid: string) {
+    this.homeBusy.set(true);
+    try {
+      const r = await this.travelApi.setTechnicianHome(uid, this.homeTown.trim() || null);
+      this.toast.show(!r.homeTown ? 'Lakhely törölve.' : r.found ? `Lakhely mentve: ${r.homeTown}` : `Lakhely mentve (${r.homeTown}), de a térképen nem található.`);
+    } catch (e) {
+      this.toast.show(errorText(e), 'danger');
+    } finally {
+      this.homeBusy.set(false);
+    }
   }
 
   dayName(d: DayKey) {

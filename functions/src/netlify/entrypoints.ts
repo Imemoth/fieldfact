@@ -4,6 +4,7 @@
  */
 import { auth } from '../lib/firebase';
 import { handleMinicrmWebhook, minicrmConfig, runMinicrmSyncOnce, tokenOk, triggerBackgroundSync } from '../minicrmSync';
+import { geocodePendingSites } from '../travel';
 import { handleCallable, parseOrigins } from './callableAdapter';
 import { NETLIFY_CALLABLES } from './registry';
 
@@ -29,11 +30,17 @@ export async function backgroundSyncHandler(req: Request): Promise<void> {
     console.warn('minicrm-sync-background: elutasított hívás');
     return;
   }
-  let body: { trigger?: string; actorName?: string } = {};
+  let body: { trigger?: string; actorName?: string; task?: string } = {};
   try {
     body = (await req.json()) as typeof body;
   } catch {
     /* üres törzs: ütemezett */
+  }
+  const started = Date.now();
+  if (body.task === 'geocode') {
+    const g = await geocodePendingSites({ budgetMs: 13 * 60_000, max: 900 });
+    console.log('helyszín-geokódolás kész', JSON.stringify(g));
+    return;
   }
   const trigger = body.trigger === 'manual' ? 'manual' : 'schedule';
   const r = await runMinicrmSyncOnce({
@@ -43,6 +50,12 @@ export async function backgroundSyncHandler(req: Request): Promise<void> {
     budgetMs: 13 * 60_000,
   });
   console.log('minicrm-sync-background kész', JSON.stringify({ ...r, warnings: r.warnings.length }));
+  // A maradék időben az új / megváltozott című helyszínek koordinátái (menetidős segéd).
+  const left = 14 * 60_000 - (Date.now() - started);
+  if (left > 30_000) {
+    const g = await geocodePendingSites({ budgetMs: left - 20_000, max: 400 });
+    console.log('helyszín-geokódolás', JSON.stringify(g));
+  }
 }
 
 /** Ütemezett függvény (30 mp): csak elindítja a háttérfüggvényt. */

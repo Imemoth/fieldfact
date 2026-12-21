@@ -9,6 +9,7 @@ import { createWorkOrder, updateWorkOrder, cancelWorkOrder, deleteWorkOrder } fr
 import { suggestSlots, scheduleVisit, cancelVisit } from '../scheduling';
 import { startVisit, completeVisit, getWorkOrderPdf } from '../fieldwork';
 import { runMinicrmSync, setMinicrmPairing } from '../minicrmSync';
+import { travelOptions, dayTravel, setSiteLocation, setTechnicianHome, geocodeSites, geocodeStatus, mapData } from '../travel';
 import type { RunnableCallable } from './callableAdapter';
 
 export const NETLIFY_CALLABLES: Record<string, RunnableCallable> = {
@@ -30,4 +31,11 @@ export const NETLIFY_CALLABLES: Record<string, RunnableCallable> = {
   getWorkOrderPdf,
   runMinicrmSync,
   setMinicrmPairing,
+  travelOptions,
+  dayTravel,
+  setSiteLocation,
+  setTechnicianHome,
+  geocodeSites,
+  geocodeStatus,
+  mapData,
 } as unknown as Record<string, RunnableCallable>;

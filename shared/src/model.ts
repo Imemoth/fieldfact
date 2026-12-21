@@ -47,6 +47,9 @@ export interface TechnicianProfile {
   absences: Absence[];
   /** MiniCRM felhasználó-azonosító (telepítő-párosítás a szinkronhoz). */
   minicrmUserId?: string;
+  /** Lakhely települése (reggeli kiindulópont a menetidőhöz); pontos cím nem. */
+  homeTown?: string;
+  homeGeo?: { lat: number; lng: number } | null;
 }
 
 export interface Area {
@@ -82,6 +85,10 @@ export interface Site {
   city: string;
   street: string;
   accessNotes?: string;
+  /** Koordináta (menetidős segéd, térkép): címkeresésből vagy kézzel. */
+  geo?: { lat: number; lng: number } | null;
+  geoStatus?: 'ok' | 'manual' | 'not_found';
+  geoLabel?: string;
 }
 export interface Contact {
   id: string;

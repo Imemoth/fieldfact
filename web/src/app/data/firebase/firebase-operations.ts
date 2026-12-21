@@ -6,9 +6,9 @@ import type { Observable } from 'rxjs';
 import type { SyncRun } from '@shared';
 import { watchQuery } from './convert';
 import { environment } from '../../../environments/environment';
-import { DevMailboxApi, MinicrmSyncApi, OperationsApi, PublicBookingApi, type MinicrmSyncResult, type DevMail, type DevMailSummary, type PublicBookingContext, type SuggestedSlotDto } from '../../core/ports';
+import { DevMailboxApi, MinicrmSyncApi, OperationsApi, PublicBookingApi, TravelApi, type DayTravelLegDto, type GeocodeStatusDto, type MapDataDto, type TravelOptionsDto, type MinicrmSyncResult, type DevMail, type DevMailSummary, type PublicBookingContext, type SuggestedSlotDto } from '../../core/ports';
 import { toAppError } from '../../core/errors';
-import type { Role, VisitOutcome, WeeklyHours } from '@shared';
+import type { GeoPoint, Role, VisitOutcome, WeeklyHours } from '@shared';
 import { emulatorHost, firebase } from './firebase-app';
 import { base64ToBlob } from '../../ui/ui';
 
@@ -136,5 +136,30 @@ export class FirebaseMinicrmSyncApi extends MinicrmSyncApi {
   }
   async setPairing(technicianId: string, minicrmUserId: string | null) {
     await call('setMinicrmPairing', { technicianId, minicrmUserId });
+  }
+}
+
+@Injectable()
+export class FirebaseTravelApi extends TravelApi {
+  travelOptions(input: { workOrderId: string; date: string; start?: number }) {
+    return call<TravelOptionsDto>('travelOptions', input);
+  }
+  dayTravel(date: string) {
+    return call<{ legs: DayTravelLegDto[]; travelAvailable: boolean }>('dayTravel', { date });
+  }
+  setSiteLocation(siteId: string, geo: GeoPoint | null) {
+    return call<{ geo: GeoPoint | null }>('setSiteLocation', geo ? { siteId, lat: geo.lat, lng: geo.lng } : { siteId, lat: null });
+  }
+  setTechnicianHome(uid: string, homeTown: string | null) {
+    return call<{ homeTown: string | null; found: boolean }>('setTechnicianHome', { uid, homeTown });
+  }
+  geocodeSites() {
+    return call<{ geocoded: number; notFound: number; remaining: number; queued?: boolean; error?: string }>('geocodeSites', {});
+  }
+  geocodeStatus() {
+    return call<GeocodeStatusDto>('geocodeStatus', {});
+  }
+  mapData(input: { date?: string; refresh?: boolean }) {
+    return call<MapDataDto>('mapData', input);
   }
 }

@@ -18,7 +18,7 @@ import {
   type Visit,
   type WorkOrder,
 } from '@shared';
-import { CatalogRepository, StaffRepository, VisitRepository, WorkOrderRepository } from '../../core/ports';
+import { CatalogRepository, StaffRepository, TravelApi, VisitRepository, WorkOrderRepository } from '../../core/ports';
 import { errorText } from '../../core/errors';
 import { PreferencesService } from '../../core/preferences.service';
 import type { Density, TimelineAxis } from '../../core/preferences';
@@ -26,7 +26,7 @@ import { UI } from '../../ui/ui';
 import { AssignDialogComponent, toSched, type AssignRequest } from './assign-dialog.component';
 import { DispatchStateService } from './dispatch-state.service';
 import { QueueComponent } from './queue.component';
-import { DayTimelineComponent, type Ghost, type Hit, type RowEligibility } from './timeline/day-timeline.component';
+import { DayTimelineComponent, type Ghost, type Hit, type RowEligibility, type TravelLegView } from './timeline/day-timeline.component';
 import { WeekViewComponent } from './week-view.component';
 
 type DragPayload = { kind: 'job'; job: WorkOrder } | { kind: 'visit'; visit: Visit };
@@ -123,7 +123,7 @@ type DragPayload = { kind: 'job'; job: WorkOrder } | { kind: 'visit'; visit: Vis
           <ff-day-timeline
             [axis]="axis()" [density]="prefs.prefs().density" [date]="state.date()" [technicians]="visibleTechs()" [visits]="visits()!"
             [areaPostalCodes]="areaCodes()" [selectedVisitId]="selectedVisitId()" [eligibility]="eligibility()" [now]="now()" [ghost]="ghost()"
-            [placementMode]="!!placing()"
+            [placementMode]="!!placing()" [travelLegs]="travelLegs()"
             (selectVisit)="onSelectVisit($event.visit, $event.el)" (dragVisit)="startDrag({ kind: 'visit', visit: $event.visit }, $event.event, $event.grabOffsetMs)"
             (trackTap)="onTrackTap($event)" (scrolled)="state.scroll.set($event)" />
         } @else {
@@ -184,6 +184,9 @@ export class DispatchPage {
   private readonly catalog = inject(CatalogRepository);
   private readonly visitRepo = inject(VisitRepository);
   private readonly woRepo = inject(WorkOrderRepository);
+  private readonly travelApi = inject(TravelApi);
+  /** Menetidők a napi nézet kiszállásai között (célkiszállás szerint). */
+  protected readonly travelLegs = signal<Map<string, TravelLegView> | null>(null);
   protected readonly prefs = inject(PreferencesService);
   protected readonly state = inject(DispatchStateService);
 
@@ -315,6 +318,26 @@ export class DispatchPage {
       window.removeEventListener('resize', onResize);
       this.endDrag();
     });
+
+    // Menetidők a napi nézethez: csak ha a nap vagy a kiszállások (időpont, technikus) változnak.
+    let travelKey = '';
+    let travelTimer: ReturnType<typeof setTimeout> | undefined;
+    effect(() => {
+      const vs = this.visits();
+      if (vs === undefined || this.state.mode() !== 'day') return;
+      const date = this.state.date();
+      const key = date + '|' + vs.filter((v) => v.status !== 'cancelled' && v.localDate === date).map((v) => `${v.id}:${+v.start}:${v.technicianId}`).sort().join(',');
+      if (key === travelKey) return;
+      travelKey = key;
+      clearTimeout(travelTimer);
+      travelTimer = setTimeout(() => {
+        this.travelApi.dayTravel(date).then(
+          (r) => { if (this.state.date() === date) this.travelLegs.set(new Map(r.legs.map((l) => [l.toVisitId, l]))); },
+          () => this.travelLegs.set(null),
+        );
+      }, 800);
+    });
+    destroyRef.onDestroy(() => clearTimeout(travelTimer));
 
     // Görgetés visszaállítása / kijelölt elem vagy „most” láthatóvá tétele betöltéskor és tengelyváltáskor.
     let lastKey = '';

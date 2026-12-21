@@ -5,6 +5,8 @@
  */
 import type { Observable } from 'rxjs';
 import type {
+  GeoPoint,
+  TravelOption,
   Area,
   Contact,
   Customer,
@@ -186,4 +188,71 @@ export abstract class MinicrmSyncApi {
   abstract runs(): Observable<SyncRun[]>;
   abstract runSync(projectId?: string): Promise<MinicrmSyncResult>;
   abstract setPairing(technicianId: string, minicrmUserId: string | null): Promise<void>;
+}
+
+/** Menetidős kiosztási segéd és térkép (functions/src/travel.ts). */
+export interface TravelOptionsDto {
+  date: string;
+  siteGeo: GeoPoint | null;
+  siteGeoStatus: string;
+  travelAvailable: boolean;
+  options: TravelOption[];
+  notes: string[];
+}
+export interface DayTravelLegDto {
+  technicianId: string;
+  fromVisitId: string | null;
+  toVisitId: string;
+  minutes: number | null;
+  estimated?: boolean;
+  gapMinutes: number | null;
+  fromLabel: string;
+}
+export interface GeocodeStatusDto {
+  total: number;
+  ok: number;
+  manual: number;
+  notFound: number;
+  pending: number;
+  orsEnabled: boolean;
+}
+export interface MapPointDto {
+  workOrderId: string;
+  number: string;
+  status: string;
+  siteName: string;
+  address: string;
+  serviceName: string;
+  geo: GeoPoint;
+  technicianId: string | null;
+  technicianName: string | null;
+  start: number | null;
+}
+export interface MapDayVisitDto {
+  visitId: string;
+  workOrderId: string;
+  workOrderNumber: string;
+  technicianId: string;
+  technicianName: string;
+  start: number;
+  end: number;
+  siteName: string;
+  status: string;
+  geo: GeoPoint | null;
+}
+export interface MapDataDto {
+  points: MapPointDto[];
+  /** Aktív munkák koordináta nélkül. */
+  missingGeo: number;
+  builtAt: number;
+  day?: { date: string; visits: MapDayVisitDto[] };
+}
+export abstract class TravelApi {
+  abstract travelOptions(input: { workOrderId: string; date: string; start?: number }): Promise<TravelOptionsDto>;
+  abstract dayTravel(date: string): Promise<{ legs: DayTravelLegDto[]; travelAvailable: boolean }>;
+  abstract setSiteLocation(siteId: string, geo: GeoPoint | null): Promise<{ geo: GeoPoint | null }>;
+  abstract setTechnicianHome(uid: string, homeTown: string | null): Promise<{ homeTown: string | null; found: boolean }>;
+  abstract geocodeSites(): Promise<{ geocoded: number; notFound: number; remaining: number; queued?: boolean; error?: string }>;
+  abstract geocodeStatus(): Promise<GeocodeStatusDto>;
+  abstract mapData(input: { date?: string; refresh?: boolean }): Promise<MapDataDto>;
 }
