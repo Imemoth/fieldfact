@@ -36,6 +36,13 @@ const { name, version, dependencies } = JSON.parse(readFileSync(`${root}server/p
 writeFileSync(`${fn}/package.json`, JSON.stringify({ name, version, private: true, type: 'module', dependencies }));
 cpSync(`${root}server/package-lock.json`, `${fn}/package-lock.json`);
 npm(['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], fn);
+// A Vercel indítója nem engedi, hogy CommonJS-csomag ESM-et töltsön be require-rel (pdfkit → fontkit, pdfmake → @noble/hashes),
+// ezért a két PDF-csomagot egybecsomagoljuk. A "browser" feltétel a Unicode-táblák beágyazott, fájlolvasás nélküli változatát
+// választja; csak a pdfkitnél kell, mert a pdfmake különben a pdfkit böngészős kiadását kapná.
+for (const [file, conditions] of [['pdfkit/js/pdfkit.js', ['browser']], ['pdfmake/js/index.js', []]]) {
+  const path = `${fn}/node_modules/${file}`;
+  await build({ entryPoints: [path], outfile: path, allowOverwrite: true, bundle: true, platform: 'node', target: 'node22', format: 'cjs', conditions, logOverride: { 'empty-import-meta': 'error' } });
+}
 
 writeFileSync(
   `${fn}/.vc-config.json`,
