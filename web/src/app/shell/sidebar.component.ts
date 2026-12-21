@@ -66,11 +66,11 @@ export class SidebarComponent {
   protected readonly org = environment.organizationName;
 
   private readonly nav: NavItem[] = [
-    { path: '/szervezes', label: 'Naptár', icon: 'bi-calendar3', show: () => this.session.has('dispatcher') },
-    { path: '/munkalapok', label: 'Munkalapok', icon: 'bi-file-earmark-text', show: () => this.session.has('dispatcher') },
-    { path: '/ugyfelek', label: 'Ügyfelek', icon: 'bi-people', show: () => this.session.has('dispatcher') },
-    { path: '/objektumok', label: 'Objektumok', icon: 'bi-stack', show: () => this.session.has('dispatcher') },
-    { path: '/technikusok', label: 'Technikusok', icon: 'bi-person-gear', show: () => this.session.has('dispatcher', 'admin') },
+    { path: '/szervezes', label: 'Naptár', icon: 'bi-calendar3', show: () => this.session.has('dispatcher', 'viewer') },
+    { path: '/munkalapok', label: 'Munkalapok', icon: 'bi-file-earmark-text', show: () => this.session.has('dispatcher', 'viewer') },
+    { path: '/ugyfelek', label: 'Ügyfelek', icon: 'bi-people', show: () => this.session.has('dispatcher', 'viewer') },
+    { path: '/objektumok', label: 'Objektumok', icon: 'bi-stack', show: () => this.session.has('dispatcher', 'viewer') },
+    { path: '/technikusok', label: 'Technikusok', icon: 'bi-person-gear', show: () => this.session.has('dispatcher', 'admin', 'viewer') },
     { path: '/feladataim', label: 'Feladataim', icon: 'bi-list-check', show: () => this.session.has('technician') },
     { path: '/admin/minicrm', label: 'MiniCRM szinkron', icon: 'bi-arrow-repeat', show: () => this.session.has('admin', 'dispatcher') },
     { path: '/admin/munkatarsak', label: 'Munkatársak', icon: 'bi-person-lines-fill', show: () => this.session.has('admin') },

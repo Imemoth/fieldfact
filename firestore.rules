@@ -17,6 +17,8 @@ service cloud.firestore {
     function hasRole(r) { return r in roles(); }
     function isAdmin() { return hasRole('admin'); }
     function isDispatcher() { return hasRole('dispatcher'); }
+    // Megtekintő: csak olvas (minden írás munkaszervezőhöz/Functionshöz kötött).
+    function canView() { return isDispatcher() || hasRole('viewer'); }
     function isInternal() { return roles().size() > 0; }
 
     function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
@@ -50,7 +52,7 @@ service cloud.firestore {
 
     // ---- Ügyféltörzs (munkaszervező) ----
     match /customers/{id} {
-      allow read: if isDispatcher();
+      allow read: if canView();
       allow create, update: if isDispatcher()
         && request.resource.data.keys().hasOnly(['name', 'taxNumber', 'notes', 'searchText'])
         && str(request.resource.data.name, 1, 160) && str(request.resource.data.searchText, 0, 400)
@@ -58,7 +60,7 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /sites/{id} {
-      allow read: if isDispatcher();
+      allow read: if canView();
       allow create, update: if isDispatcher()
         && request.resource.data.keys().hasOnly(['customerId', 'customerName', 'name', 'postalCode', 'city', 'street', 'accessNotes', 'searchText'])
         && exists(/databases/$(database)/documents/customers/$(request.resource.data.customerId))
@@ -72,7 +74,7 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /contacts/{id} {
-      allow read: if isDispatcher();
+      allow read: if canView();
       allow create, update: if isDispatcher()
         && request.resource.data.keys().hasOnly(['customerId', 'name', 'email', 'phone', 'role'])
         && exists(/databases/$(database)/documents/customers/$(request.resource.data.customerId))
@@ -84,27 +86,27 @@ service cloud.firestore {
 
     // ---- Munkatársak és technikusok (írás csak Functions) ----
     match /users/{uid} {
-      allow read: if (signedIn() && request.auth.uid == uid) || isAdmin() || isDispatcher();
+      allow read: if (signedIn() && request.auth.uid == uid) || isAdmin() || canView();
       allow write: if false;
     }
     match /technicians/{uid} {
-      allow read: if (signedIn() && request.auth.uid == uid && activeUser()) || isAdmin() || isDispatcher();
+      allow read: if (signedIn() && request.auth.uid == uid && activeUser()) || isAdmin() || canView();
       allow write: if false;
     }
 
     // ---- Munkaszervezés (írás csak Functions) ----
     match /workOrders/{id} {
-      allow read: if isDispatcher()
+      allow read: if canView()
         || (hasRole('technician') && request.auth.uid in resource.data.accessTechnicianIds);
       allow write: if false;
     }
     match /visits/{id} {
-      allow read: if isDispatcher()
+      allow read: if canView()
         || (hasRole('technician') && resource.data.technicianId == request.auth.uid);
       allow write: if false;
     }
     match /events/{id} {
-      allow read: if isDispatcher();
+      allow read: if canView();
       allow write: if false;
     }
 
@@ -115,7 +117,7 @@ service cloud.firestore {
     match /counters/{id} { allow read, write: if false; }
     // ---- MiniCRM szinkron (docs/MINICRM-SYNC.md): napló olvasható, írás csak Functionsből ----
     match /syncRuns/{id} {
-      allow read: if isAdmin() || isDispatcher();
+      allow read: if isAdmin() || canView();
       allow write: if false;
     }
     match /syncState/{id} { allow read, write: if false; }

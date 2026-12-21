@@ -21,6 +21,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   admin: 'Adminisztrátor',
   dispatcher: 'Munkaszervező',
   technician: 'Technikus',
+  viewer: 'Megtekintő',
 };
 
 export type WorkOrderAction =
@@ -64,6 +65,7 @@ export function hasRole(roles: readonly string[] | undefined | null, ...wanted: 
 export function homeRouteFor(roles: readonly Role[]): string {
   if (roles.includes('dispatcher')) return '/szervezes';
   if (roles.includes('technician')) return '/feladataim';
+  if (roles.includes('viewer')) return '/szervezes';
   if (roles.includes('admin')) return '/admin/munkatarsak';
   return '/nincs-jogosultsag';
 }

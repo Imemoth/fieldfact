@@ -93,7 +93,7 @@ export interface SuggestedSlotDto {
 export abstract class OperationsApi {
   /** setupLink: levélküldés nélküli (éles) üzemben a jelszóbeállító link, amit az admin juttat el. */
   abstract inviteStaff(input: { email: string; displayName: string; roles: Role[] }): Promise<{ setupLink?: string }>;
-  abstract updateStaff(input: { uid: string; roles?: Role[]; active?: boolean; displayName?: string }): Promise<void>;
+  abstract updateStaff(input: { uid: string; roles?: Role[]; active?: boolean; displayName?: string; email?: string }): Promise<void>;
   abstract resendInvite(uid: string): Promise<{ setupLink?: string }>;
   /** A Firebase saját jelszó-visszaállító levele (Spark csomagon is ingyenes). */
   abstract sendPasswordEmail(email: string): Promise<void>;

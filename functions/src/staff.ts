@@ -82,7 +82,7 @@ export const inviteStaff = callable<{ email: string; displayName: string; roles:
   return { uid, ...linkForAdmin(link) };
 });
 
-export const updateStaff = callable<{ uid: string; roles?: Role[]; active?: boolean; displayName?: string }, { ok: true }>(async (req) => {
+export const updateStaff = callable<{ uid: string; roles?: Role[]; active?: boolean; displayName?: string; email?: string }, { ok: true }>(async (req) => {
   const actor = await requireUser(req, 'admin');
   const uid = reqString(req.data?.uid, 'uid', 128);
   const ref = col.users().doc(uid);
@@ -92,6 +92,20 @@ export const updateStaff = callable<{ uid: string; roles?: Role[]; active?: bool
   const roles = req.data.roles !== undefined ? parseRoles(req.data.roles) : (cur.roles as Role[]);
   const active = req.data.active !== undefined ? req.data.active === true : cur.active === true;
   const displayName = req.data.displayName !== undefined ? reqString(req.data.displayName, 'név', 120) : String(cur.displayName);
+  const curEmail = String(cur.email ?? '');
+  let email = curEmail;
+  if (req.data.email !== undefined) {
+    email = reqString(req.data.email, 'e-mail', 200).trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) fail('VALIDATION', 'Érvénytelen e-mail-cím.');
+    if (email !== curEmail) {
+      try {
+        const other = await auth.getUserByEmail(email);
+        if (other.uid !== uid) fail('ALREADY_EXISTS');
+      } catch (e: unknown) {
+        if ((e as { code?: string }).code !== 'auth/user-not-found') throw e;
+      }
+    }
+  }
   if (uid === actor.uid && (!active || !roles.includes('admin'))) fail('VALIDATION', 'A saját adminisztrátori jogodat nem veheted el, és magadat nem tilthatod le.');
 
   const losesTech = (cur.roles as Role[]).includes('technician') && (!roles.includes('technician') || !active);
@@ -99,15 +113,17 @@ export const updateStaff = callable<{ uid: string; roles?: Role[]; active?: bool
     const future = await col.visits().where('technicianId', '==', uid).where('start', '>', Timestamp.now()).get();
     if (future.docs.some((d) => d.data().status === 'scheduled')) fail('HAS_FUTURE_VISITS');
   }
-  await auth.updateUser(uid, { disabled: !active, displayName });
+  // Az e-mail-cím módosítása levelet nem küld (a Firebase Admin SDK csak átírja).
+  await auth.updateUser(uid, { disabled: !active, displayName, ...(email && email !== curEmail ? { email } : {}) });
   await auth.setCustomUserClaims(uid, active ? { roles } : { roles: [] });
   await auth.revokeRefreshTokens(uid);
-  await ref.update({ roles, active, displayName });
+  await ref.update({ roles, active, displayName, email });
   await syncTechnicianProfile(uid, displayName, roles, active);
   const changes: string[] = [];
   if (JSON.stringify(roles) !== JSON.stringify(cur.roles)) changes.push(`szerepkör: ${roles.map((r) => ROLE_LABELS[r]).join(', ')}`);
   if (active !== cur.active) changes.push(active ? 'hozzáférés engedélyezve' : 'hozzáférés letiltva');
   if (displayName !== cur.displayName) changes.push(`név: ${displayName}`);
+  if (email !== curEmail) changes.push(`e-mail: ${email}`);
   await addEvent(null, { type: 'STAFF_UPDATED', message: `Munkatárs módosítva: ${displayName} – ${changes.join('; ') || 'nincs változás'}`, actor: userActor(actor), data: { uid } });
   return { ok: true };
 });

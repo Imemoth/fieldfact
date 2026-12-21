@@ -14,7 +14,7 @@ import { ThemeMenuComponent } from './theme-menu.component';
     <button type="button" class="ff-icon-btn ff-mobile-toggle" (click)="openMenu.emit()" aria-label="Menü megnyitása" aria-controls="ff-sidebar">
       <i class="bi bi-list" aria-hidden="true"></i>
     </button>
-    @if (session.has('dispatcher')) {
+    @if (session.has('dispatcher', 'viewer')) {
       <ff-global-search class="ff-search" />
     }
     <div class="ff-header-actions">

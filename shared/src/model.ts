@@ -2,8 +2,9 @@
  * Közös domain típusok. Firebase-független: időpontok `Date`-ként (kliens/szerver
  * adapterek konvertálnak), a foglalási algoritmus epoch ms-sel dolgozik.
  */
-export type Role = 'admin' | 'dispatcher' | 'technician';
-export const ROLES: readonly Role[] = ['admin', 'dispatcher', 'technician'];
+/** viewer = Megtekintő: mindent lát, amit a munkaszervező, de semmit nem módosíthat. */
+export type Role = 'admin' | 'dispatcher' | 'technician' | 'viewer';
+export const ROLES: readonly Role[] = ['admin', 'dispatcher', 'technician', 'viewer'];
 
 export type WorkOrderStatus = 'unscheduled' | 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
 export type VisitStatus = 'scheduled' | 'in_progress' | 'completed' | 'cancelled';

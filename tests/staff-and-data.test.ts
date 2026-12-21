@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addDoc, collection, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { EMAIL, adminDb, cleanupClients, client, errorCode, reseed, type Client } from './helpers';
+import { auth as adminAuth } from '../scripts/admin-env';
 
 let admin: Client;
 let dispatcher: Client;
@@ -25,6 +26,21 @@ describe('Munkatársak (R-01, R-02)', () => {
     expect(mail.kind).toBe('staff_invite');
     expect(mail.text).toMatch(/\/jelszo-beallitas\?oobCode=/);
     expect(await errorCode(admin.call('inviteStaff', { email: 'uj.kollega@fieldfact-demo.example.test', displayName: 'X', roles: ['technician'] }))).toBe('ALREADY_EXISTS');
+  });
+  it('Megtekintő: mindent olvas, semmit nem ír; az e-mail-cím utólag megadható, levél nélkül', async () => {
+    const r = await admin.call<{ uid: string }>('inviteStaff', { email: 'megtekinto@fieldfact-demo.example.test', displayName: 'Manager', roles: ['viewer'] });
+    await adminAuth.updateUser(r.uid, { password: 'Demo1234!' });
+    const viewer = await client('megtekinto@fieldfact-demo.example.test');
+    expect((await getDoc(doc(viewer.db, 'workOrders', 'wo-minta'))).exists()).toBe(true);
+    expect(await errorCode(addDoc(collection(viewer.db, 'customers'), { name: 'Nem írhat', searchText: '' }))).toBe('permission-denied');
+    expect(await errorCode(viewer.call('updateStaff', { uid: r.uid, roles: ['admin'] }))).toBe('PERMISSION_DENIED');
+    // e-mail-cím módosítása (pl. e-mail nélkül felvett technikusnál): levél nem megy
+    const before = (await adminDb.collection('mail').get()).size;
+    await admin.call('updateStaff', { uid: r.uid, email: 'uj.cim@fieldfact-demo.example.test' });
+    expect((await adminAuth.getUser(r.uid)).email).toBe('uj.cim@fieldfact-demo.example.test');
+    expect((await adminDb.collection('users').doc(r.uid).get()).data()!.email).toBe('uj.cim@fieldfact-demo.example.test');
+    expect((await adminDb.collection('mail').get()).size).toBe(before);
+    expect(await errorCode(admin.call('updateStaff', { uid: r.uid, email: EMAIL.dispatcher }))).toBe('ALREADY_EXISTS');
   });
   it('nem admin nem hívhat meg és nem módosíthat szerepkört', async () => {
     expect(await errorCode(dispatcher.call('inviteStaff', { email: 'x@fieldfact-demo.example.test', displayName: 'X', roles: ['admin'] }))).toBe('PERMISSION_DENIED');

@@ -25,7 +25,17 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
                 <tbody>
                   @for (u of users(); track u.uid) {
                     <tr>
-                      <td><strong>{{ u.displayName }}</strong><br /><span class="small ff-muted">{{ u.email }}</span></td>
+                      <td>
+                        @if (editing() === u.uid) {
+                          <input class="form-control form-control-sm mb-1" [(ngModel)]="editName" aria-label="Név" />
+                          <input class="form-control form-control-sm mb-1" type="email" [(ngModel)]="editEmail" placeholder="e-mail-cím" aria-label="E-mail-cím" />
+                          <button type="button" class="btn btn-sm btn-primary me-1" (click)="saveDetails(u)" [disabled]="busy()">Mentés</button>
+                          <button type="button" class="btn btn-sm btn-link" (click)="editing.set(null)">Mégse</button>
+                        } @else {
+                          <strong>{{ u.displayName }}</strong><br /><span class="small ff-muted">{{ u.email || 'nincs e-mail-cím' }}</span>
+                          <br /><button type="button" class="btn btn-sm btn-link px-0" (click)="startEdit(u)">Név / e-mail szerkesztése</button>
+                        }
+                      </td>
                       <td>
                         @for (r of roles; track r) {
                           <div class="form-check form-check-inline small">
@@ -42,7 +52,7 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
                       </td>
                       <td class="text-nowrap">
                         <button type="button" class="btn btn-sm btn-primary" (click)="saveRoles(u)" [disabled]="busy() || !changed(u)">Szerepkör mentése</button>
-                        <button type="button" class="btn btn-sm btn-link" (click)="resend(u)" [disabled]="busy()">Új jelszólink</button>
+                        <button type="button" class="btn btn-sm btn-link" (click)="resend(u)" [disabled]="busy() || !u.email" [attr.title]="u.email ? null : 'Előbb adj meg e-mail-címet.'">Új jelszólink</button>
                       </td>
                     </tr>
                   }
@@ -132,6 +142,25 @@ export class StaffPage {
         return rest;
       });
       this.toast.show(`${u.displayName} szerepkörei mentve.`);
+    });
+  }
+  protected readonly editing = signal<string | null>(null);
+  protected editName = '';
+  protected editEmail = '';
+  startEdit(u: StaffUser) {
+    this.editName = u.displayName;
+    this.editEmail = u.email ?? '';
+    this.editing.set(u.uid);
+  }
+  saveDetails(u: StaffUser) {
+    const displayName = this.editName.trim();
+    const email = this.editEmail.trim().toLowerCase();
+    if (!displayName) return this.error.set('A név nem lehet üres.');
+    if (email && !EMAIL_RE.test(email)) return this.error.set('Érvénytelen e-mail-cím.');
+    return this.run(async () => {
+      await this.ops.updateStaff({ uid: u.uid, displayName, ...(email && email !== (u.email ?? '') ? { email } : {}) });
+      this.editing.set(null);
+      this.toast.show(`${displayName} adatai mentve. Levelet a rendszer nem küldött.`);
     });
   }
   setActive(u: StaffUser, active: boolean) {

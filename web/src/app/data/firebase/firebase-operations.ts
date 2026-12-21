@@ -30,7 +30,7 @@ export class FirebaseOperationsApi extends OperationsApi {
     const r = await call<{ uid: string; setupLink?: string }>('inviteStaff', input);
     return { setupLink: r?.setupLink };
   }
-  async updateStaff(input: { uid: string; roles?: Role[]; active?: boolean; displayName?: string }) {
+  async updateStaff(input: { uid: string; roles?: Role[]; active?: boolean; displayName?: string; email?: string }) {
     await call('updateStaff', input);
   }
   async resendInvite(uid: string) {

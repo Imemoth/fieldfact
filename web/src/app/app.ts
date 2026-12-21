@@ -21,6 +21,9 @@ import { SidebarComponent } from './shell/sidebar.component';
         @if (mobileOpen()) { <div class="ff-backdrop" (click)="mobileOpen.set(false)" aria-hidden="true"></div> }
         <div class="ff-content">
           <ff-header (openMenu)="mobileOpen.set(true)" />
+          @if (session.has('viewer') && !session.has('dispatcher', 'admin')) {
+            <div class="alert alert-info rounded-0 mb-0 py-2 small" role="status"><i class="bi bi-eye me-1" aria-hidden="true"></i>Megtekintő mód: mindent láthatsz, de módosítani nem tudsz.</div>
+          }
           <main id="fo-tartalom" tabindex="-1" class="ff-main-area"><router-outlet /></main>
         </div>
       </div>
