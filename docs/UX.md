@@ -18,7 +18,7 @@ Belépés után a kezdőoldal a szerepkörtől függ: `dispatcher` → `/szervez
 | Útvonal | Képernyő | Szerepkör | Eszköz |
 |---|---|---|---|
 | `/belepes` | Belépés | – | mind |
-| `/jelszo-beallitas` | Jelszó beállítása meghívó linkről | – | mind |
+| `/jelszo-beallitas/:token` | Jelszó beállítása meghívó linkről | – | mind |
 | `/szervezes` | **Munkaszervezői pult**: napi/heti naptár (technikus- és területszűrő, lapozás, „Ma”), jobb oldalon *Ütemezésre vár* lista | dispatcher | asztali |
 | `/munkalapok` | Munkalaplista (állapotszűrő, keresés) | dispatcher | asztali |
 | `/munkalapok/uj` | Új munkalap (ügyfél → objektum → kapcsolattartó → szolgáltatás → leírás) | dispatcher | asztali |

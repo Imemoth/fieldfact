@@ -5,6 +5,7 @@ export const routes: Routes = [
   { path: '', pathMatch: 'full', canActivate: [redirectHome], children: [] },
   { path: 'belepes', title: 'Belépés – FieldFact', loadComponent: () => import('./features/auth/login.page').then((m) => m.LoginPage) },
   { path: 'jelszo-beallitas', title: 'Jelszó beállítása – FieldFact', loadComponent: () => import('./features/auth/set-password.page').then((m) => m.SetPasswordPage) },
+  { path: 'jelszo-beallitas/:token', title: 'Jelszó beállítása – FieldFact', loadComponent: () => import('./features/auth/set-password.page').then((m) => m.SetPasswordPage) },
   { path: 'nincs-jogosultsag', title: 'Nincs jogosultság – FieldFact', loadComponent: () => import('./features/auth/no-access.page').then((m) => m.NoAccessPage) },
   { path: 'foglalas/:token', title: 'Időpontfoglalás – FieldFact', loadComponent: () => import('./features/booking/booking.page').then((m) => m.BookingPage) },
   { path: 'fejleszto/levelek', title: 'Levélnézet – FieldFact', loadComponent: () => import('./features/dev/mailbox.page').then((m) => m.MailboxPage) },

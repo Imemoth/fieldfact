@@ -23,7 +23,7 @@ describe('Munkatársak (R-01, R-02)', () => {
     expect((await adminDb.collection('technicians').doc(r.uid).get()).exists).toBe(true);
     const mail = (await adminDb.collection('mail').where('to', '==', 'uj.kollega@fieldfact-demo.example.test').get()).docs[0].data();
     expect(mail.kind).toBe('staff_invite');
-    expect(mail.text).toMatch(/\/jelszo-beallitas\?token=/);
+    expect(mail.text).toMatch(/\/jelszo-beallitas\/[\w-]{20,}/);
     expect(await errorCode(admin.call('inviteStaff', { email: 'uj.kollega@fieldfact-demo.example.test', displayName: 'X', roles: ['technician'] }))).toBe('ALREADY_EXISTS');
   });
   it('Megtekintő: mindent olvas, semmit nem ír; az e-mail-cím utólag megadható, levél nélkül', async () => {

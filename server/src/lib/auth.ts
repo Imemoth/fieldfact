@@ -37,7 +37,7 @@ export async function createSetupLink(userId: string): Promise<string> {
     for (const d of old.docs) tx.delete(d.ref);
     tx.set(col.setupTokens().doc(hashToken(token)), { userId, createdAt: FieldValue.serverTimestamp(), expiresAt: msToTs(Date.now() + SETUP_LINK_TTL_MS) });
   });
-  return `${appBaseUrl()}/jelszo-beallitas?token=${encodeURIComponent(token)}`;
+  return `${appBaseUrl()}/jelszo-beallitas/${encodeURIComponent(token)}`;
 }
 
 interface AccountResult {

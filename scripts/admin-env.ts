@@ -28,7 +28,7 @@ export async function createStaff(input: { email: string; displayName: string; r
 }
 
 export async function setPassword(uid: string, password: string): Promise<void> {
-  const token = new URL(await createSetupLink(uid)).searchParams.get('token')!;
+  const token = new URL(await createSetupLink(uid)).pathname.split('/').pop()!;
   await redeemSetupToken(token, password);
 }
 

@@ -48,7 +48,9 @@ const same = (g: AbstractControl): ValidationErrors | null => (g.get('password')
 })
 export class SetPasswordPage {
   private readonly auth = inject(AuthPort);
-  protected readonly token = inject(ActivatedRoute).snapshot.queryParamMap.get('token');
+  private readonly route = inject(ActivatedRoute).snapshot;
+  /** Az útvonalban van, mert a lekérdezési paramétert egyes appok és átirányítások levágják; a régi ?token= is működik. */
+  protected readonly token = this.route.paramMap.get('token') ?? this.route.queryParamMap.get('token');
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly done = signal<string | null>(null);

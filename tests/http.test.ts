@@ -74,7 +74,7 @@ describe('Műveletek (/api)', () => {
 
 describe('Meghívás és jelszóbeállítás (levél nélkül)', () => {
   const email = 'uj.belepo@fieldfact-demo.example.test';
-  const tokenOf = (link: unknown) => new URL(String(link)).searchParams.get('token')!;
+  const tokenOf = (link: unknown) => new URL(String(link)).pathname.split('/').pop()!;
   let uid = '';
 
   it('az admin egyszer használható linket kap, levél nem készül; a link beváltásával a munkatárs be tud lépni', async () => {
