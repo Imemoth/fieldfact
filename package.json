@@ -4,6 +4,9 @@
   "private": true,
   "description": "FieldFact – Intelligent Field Service Management (Vercel + Supabase)",
   "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "install:all": "npm install && npm --prefix server install && npm --prefix web install",
     "build": "npm run build:web",
