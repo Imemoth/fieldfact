@@ -24,6 +24,7 @@ import {
   type MiniCrmProject,
   type SyncedJob,
   type TechnicianRef,
+  isDeletedProject,
 } from '../../shared/src/minicrm';
 import { normalizeSearch } from '../../shared/src/text';
 import { formatRangeHu, localDateOf } from '../../shared/src/time';
@@ -105,8 +106,11 @@ async function syncProject(ctx: Ctx, projectId: string, statusId: string, given?
   ctx.summary.projects++;
   const existing = await col.workOrders().where('external.projectId', '==', projectId).get();
   const keep = new Set<string>();
-  if (inSyncScope({ CategoryId: MINICRM_CATEGORY_ID, StatusId: statusId })) {
-    const project = given && given.IngatlanCime !== undefined ? given : await ctx.api.getProject(projectId);
+  const inScope = inSyncScope({ CategoryId: MINICRM_CATEGORY_ID, StatusId: statusId });
+  const project = inScope ? (given && given.IngatlanCime !== undefined ? given : await ctx.api.getProject(projectId)) : null;
+  // A MiniCRM API a törölt adatlapokat is visszaadja (Deleted = 1): ezek nem valós munkák.
+  const deleted = !!project && isDeletedProject(project);
+  if (project && !deleted) {
     const todos = (await ctx.api.listOpenTodos(projectId)).filter((t) => isOpenTodo(t) && fieldTodoType(t.Type));
     const contact = await contactOf(ctx, String(project.ContactId ?? ''));
     const mapCtx = {
@@ -143,7 +147,7 @@ async function syncProject(ctx: Ctx, projectId: string, statusId: string, given?
   }
   for (const d of existing.docs) {
     if (keep.has(d.id)) continue;
-    const r = await closeWorkOrder(d.id, inSyncScope({ CategoryId: MINICRM_CATEGORY_ID, StatusId: statusId }) ? (d.id.endsWith(`_${NO_TODO_ID}`) ? 'a MiniCRM-ben terepi teendőt kapott' : 'a MiniCRM teendő lezárult') : 'a MiniCRM munkalap kikerült a „Telepítőhöz rendelve” státuszból');
+    const r = await closeWorkOrder(d.id, deleted ? 'a MiniCRM munkalapot törölték' : inScope ? (d.id.endsWith(`_${NO_TODO_ID}`) ? 'a MiniCRM-ben terepi teendőt kapott' : 'a MiniCRM teendő lezárult') : 'a MiniCRM munkalap kikerült a „Telepítőhöz rendelve” státuszból');
     if (r === 'cancel') ctx.summary.cancelled++;
     if (r === 'locked') {
       ctx.summary.locked++;

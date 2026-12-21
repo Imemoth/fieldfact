@@ -23,6 +23,7 @@ export interface FakeProject {
   Tema7: string;
   IngatlanCime: string | null;
   KozpontTipusa2: string;
+  Deleted?: string;
   todos: FakeTodo[];
 }
 export interface FakeState {
@@ -58,7 +59,7 @@ export function startFakeMiniCrm(state: FakeState, port = 9988): Promise<Server>
       const slice = all.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
       return send(200, {
         Count: all.length,
-        Results: Object.fromEntries(slice.map((p) => [p.Id, { Id: p.Id, Name: p.Name, StatusId: p.StatusId, UserId: '0', Deleted: '0', Url: `/Api/R3/Project/${p.Id}` }])),
+        Results: Object.fromEntries(slice.map((p) => [p.Id, { Id: p.Id, Name: p.Name, StatusId: p.StatusId, UserId: '0', Deleted: p.Deleted ?? '0', Url: `/Api/R3/Project/${p.Id}` }])),
       });
     }
     if (kind === 'Project') {

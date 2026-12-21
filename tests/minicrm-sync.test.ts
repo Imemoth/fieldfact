@@ -149,6 +149,16 @@ describe('MiniCRM szinkron', () => {
     expect((await wo('900002', '7000002'))!.cancelReason).toContain('kikerült');
   });
 
+  it('a MiniCRM-ben törölt adatlap (Deleted = 1) nem jön át, a már átvett munkája visszavonva', async () => {
+    state.projects.get('900003')!.Deleted = '1';
+    const before = await wo('900003', '0');
+    const s = await sync();
+    expect(s.created).toBe(0);
+    expect(before).toBeDefined();
+    expect((await wo('900003', '0'))!.status).toBe('cancelled');
+    delete state.projects.get('900003')!.Deleted;
+  });
+
   it('webhook (Make.com / MiniCRM formátum): token nélkül 401, helyes tokennel egy adatlap szinkronja', async () => {
     state.projects.set('900005', { ...state.projects.get('900003')!, Id: '900005', StatusId: '3615', todos: [{ Id: '7000005', Status: 'Open', Deadline: `${day} 15:00:00`, UserId: '149663', Type: '1049', Duration: '240', Comment: 'x' }] });
     const payload = { Id: '900005', Type: 'Project', Data: { Id: '900005', CategoryId: '71', StatusId: '3615', ContactId: '500001', IngatlanCime: '2120 Dunakeszi, Próba utca 9', Tema7: '170005', Name: 'Személynév' } };

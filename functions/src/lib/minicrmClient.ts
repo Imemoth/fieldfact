@@ -93,11 +93,15 @@ export function miniCrmClient(cfg: MiniCrmConfig, fetchImpl: typeof fetch = fetc
   return {
     async listProjects(statusId) {
       const out: ProjectListItem[] = [];
+      let seen = 0;
       for (let page = 0; page < MAX_PAGES; page++) {
         const r = await get<{ Count?: number; Results?: unknown }>('Project', { CategoryId: '71', StatusId: statusId, Page: String(page) });
-        const items = values<Record<string, unknown>>(r.Results).map((p) => ({ Id: String(p.Id), StatusId: String(p.StatusId ?? statusId), CategoryId: p.CategoryId === undefined ? undefined : String(p.CategoryId) }));
+        const raw = values<Record<string, unknown>>(r.Results);
+        seen += raw.length;
+        // A törölt adatlapokat (Deleted = 1) az API is listázza: ezek nem valós munkák.
+        const items = raw.filter((p) => String(p.Deleted ?? '0') !== '1').map((p) => ({ Id: String(p.Id), StatusId: String(p.StatusId ?? statusId), CategoryId: p.CategoryId === undefined ? undefined : String(p.CategoryId) }));
         out.push(...items);
-        if (!items.length || out.length >= Number(r.Count ?? 0)) break;
+        if (!raw.length || seen >= Number(r.Count ?? 0)) break;
       }
       // Ugyanaz az adatlap két oldalon is megjelenhet, ha lapozás közben változik a lista.
       return [...new Map(out.map((p) => [p.Id, p])).values()];

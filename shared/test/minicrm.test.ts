@@ -186,3 +186,14 @@ describe('MiniCRM leképezés', () => {
     expect(job.description).toContain('Munkatípus: Központ Csere');
   });
 });
+
+describe('isDeletedProject', () => {
+  it('csak a Deleted = 1 adatlap törölt', async () => {
+    const { isDeletedProject } = await import('../src/minicrm');
+    expect(isDeletedProject({ Deleted: '1' })).toBe(true);
+    expect(isDeletedProject({ Deleted: 1 })).toBe(true);
+    expect(isDeletedProject({ Deleted: '0' })).toBe(false);
+    expect(isDeletedProject({})).toBe(false);
+    expect(isDeletedProject(null)).toBe(false);
+  });
+});

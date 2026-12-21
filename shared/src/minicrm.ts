@@ -35,6 +35,7 @@ export interface MiniCrmProject {
   Id: MiniCrmValue;
   CategoryId?: MiniCrmValue;
   StatusId?: MiniCrmValue;
+  Deleted?: MiniCrmValue;
   ContactId?: MiniCrmValue;
   UserId?: MiniCrmValue;
   Serial_Number?: MiniCrmValue;
@@ -323,4 +324,9 @@ export function suggestPairing(rows: PairingRow[], techs: PairingTechnician[]): 
     if (byName.length === 1) return { row, technicianId: byName[0].id, by: 'name' as const };
     return { row, technicianId: null, by: null };
   });
+}
+
+/** Törölt MiniCRM adatlap (az R3 API a törölteket is listázza, Deleted = 1). */
+export function isDeletedProject(p: { Deleted?: MiniCrmValue } | null | undefined): boolean {
+  return String(p?.Deleted ?? '0').trim() === '1';
 }
