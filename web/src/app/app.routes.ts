@@ -10,6 +10,7 @@ export const routes: Routes = [
   { path: 'fejleszto/levelek', title: 'Levélnézet – FieldFact', loadComponent: () => import('./features/dev/mailbox.page').then((m) => m.MailboxPage) },
 
   { path: 'szervezes', title: 'Naptár – FieldFact', canActivate: [requireRoles('dispatcher', 'viewer')], loadComponent: () => import('./features/dispatch/dispatch.page').then((m) => m.DispatchPage) },
+  { path: 'terkep', title: 'Térkép – FieldFact', canActivate: [requireRoles('dispatcher', 'viewer')], loadComponent: () => import('./features/map/map.page').then((m) => m.MapPage) },
   { path: 'munkalapok', title: 'Munkalapok – FieldFact', canActivate: [requireRoles('dispatcher', 'viewer')], loadComponent: () => import('./features/work-orders/work-order-list.page').then((m) => m.WorkOrderListPage) },
   { path: 'munkalapok/uj', title: 'Új munkalap – FieldFact', canActivate: [requireRoles('dispatcher')], loadComponent: () => import('./features/work-orders/work-order-new.page').then((m) => m.WorkOrderNewPage) },
   { path: 'munkalapok/:id', title: 'Munkalap – FieldFact', canActivate: [requireRoles('dispatcher', 'viewer')], loadComponent: () => import('./features/work-orders/work-order-detail.page').then((m) => m.WorkOrderDetailPage) },

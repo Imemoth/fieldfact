@@ -29,9 +29,11 @@
                 "input": "public"
               }
             ],
+            "allowedCommonJsDependencies": ["leaflet"],
             "styles": [
               "node_modules/@fontsource-variable/inter/index.css",
               "node_modules/bootstrap-icons/font/bootstrap-icons.css",
+              "node_modules/leaflet/dist/leaflet.css",
               "src/styles.scss"
             ],
             "stylePreprocessorOptions": {

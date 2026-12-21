@@ -67,6 +67,7 @@ export class SidebarComponent {
 
   private readonly nav: NavItem[] = [
     { path: '/szervezes', label: 'Naptár', icon: 'bi-calendar3', show: () => this.session.has('dispatcher', 'viewer') },
+    { path: '/terkep', label: 'Térkép', icon: 'bi-map', show: () => this.session.has('dispatcher', 'viewer') },
     { path: '/munkalapok', label: 'Munkalapok', icon: 'bi-file-earmark-text', show: () => this.session.has('dispatcher', 'viewer') },
     { path: '/ugyfelek', label: 'Ügyfelek', icon: 'bi-people', show: () => this.session.has('dispatcher', 'viewer') },
     { path: '/objektumok', label: 'Objektumok', icon: 'bi-stack', show: () => this.session.has('dispatcher', 'viewer') },
