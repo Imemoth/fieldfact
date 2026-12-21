@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, of, switchMap } from 'rxjs';
 import { VISIT_OUTCOME_LABELS, canPerform, formatDateTimeHu, type Contact, type DomainEvent, type Visit, type WorkOrder } from '@shared';
-import { CatalogRepository, CustomerRepository, OperationsApi, StaffRepository, VisitRepository, WorkOrderRepository } from '../../core/ports';
+import { CatalogRepository, CustomerRepository, MinicrmSyncApi, OperationsApi, StaffRepository, VisitRepository, WorkOrderRepository } from '../../core/ports';
 import { SessionService } from '../../core/session.service';
 import { ToastService } from '../../core/toast.service';
 import { errorText } from '../../core/errors';
@@ -48,6 +48,7 @@ import { minicrmContactUrl } from '../../core/minicrm-links';
           <ff-status ffHeaderBadge [status]="w.status" />
           @if (w.external) {
             <a ffHeaderBadge class="badge text-bg-info ms-1 text-decoration-none" [href]="minicrmUrl + '/#Project-71/' + w.external.projectId" target="_blank" rel="noopener noreferrer" title="A munkalap a MiniCRM-ből szinkronizálódik; a változásokat a MiniCRM-ben kell rögzíteni. Megnyitás a MiniCRM-ben.">MiniCRM · #{{ w.external.projectId }} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+            @if (minicrmChecking()) { <span ffHeaderBadge class="small ff-muted ms-2 text-nowrap" data-testid="minicrm-checking" role="status"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>MiniCRM ellenőrzése…</span> }
           }
           <p ffHeaderMeta class="ff-page-desc">{{ w.snapshot.serviceName }} · {{ w.snapshot.customerName }} · {{ w.snapshot.siteName }}</p>
           @if (w.external) {
@@ -305,7 +306,28 @@ export class WorkOrderDetailPage {
     return !!w && !w.external && canPerform(w.status, 'edit');
   });
 
+  private readonly minicrm = inject(MinicrmSyncApi);
+  private readonly minicrmChecked = new Set<string>();
+  protected readonly minicrmChecking = signal(false);
+
   constructor() {
+    // MiniCRM-ből jött munkánál megnyitáskor megnézzük, változott-e az adatlap (időpont, karbantartó).
+    // A változás a munkalap élő figyelésén át magától megjelenik; itt csak jelezzük.
+    effect(() => {
+      const w = this.wo();
+      const id = this.id();
+      if (!w || w.external?.source !== 'minicrm' || w.status === 'completed' || this.minicrmChecked.has(id)) return;
+      this.minicrmChecked.add(id);
+      this.minicrmChecking.set(true);
+      this.minicrm
+        .refreshWorkOrder(id)
+        .then((r) => {
+          if (r.changed) this.toast.show('Frissítve a MiniCRM-ből.');
+          else if (r.error) this.toast.show('A MiniCRM most nem érhető el, a munkalap a legutóbbi szinkron szerinti.', 'danger');
+        })
+        .catch(() => undefined)
+        .finally(() => this.minicrmChecking.set(false));
+    });
     effect(() => {
       const w = this.wo();
       if (w && !this.editContact) {

@@ -8,7 +8,8 @@ import { saveTechnicianProfile, addAbsence, removeAbsence } from '../technicians
 import { createWorkOrder, updateWorkOrder, cancelWorkOrder, deleteWorkOrder } from '../workOrders';
 import { suggestSlots, scheduleVisit, cancelVisit } from '../scheduling';
 import { startVisit, completeVisit, getWorkOrderPdf } from '../fieldwork';
-import { runMinicrmSync, setMinicrmPairing } from '../minicrmSync';
+import { runMinicrmSync, setMinicrmPairing, refreshFromMinicrm } from '../minicrmSync';
+import { refreshLists } from '../lists';
 import { travelOptions, dayTravel, setSiteLocation, setTechnicianHome, geocodeSites, geocodeStatus, mapData } from '../travel';
 import type { RunnableCallable } from './callableAdapter';
 
@@ -30,6 +31,8 @@ export const NETLIFY_CALLABLES: Record<string, RunnableCallable> = {
   completeVisit,
   getWorkOrderPdf,
   runMinicrmSync,
+  refreshFromMinicrm,
+  refreshLists,
   setMinicrmPairing,
   travelOptions,
   dayTravel,

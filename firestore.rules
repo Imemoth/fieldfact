@@ -54,7 +54,8 @@ service cloud.firestore {
     match /customers/{id} {
       allow read: if canView();
       allow create, update: if isDispatcher()
-        && request.resource.data.keys().hasOnly(['name', 'taxNumber', 'notes', 'searchText'])
+        && request.resource.data.keys().hasOnly(['name', 'taxNumber', 'notes', 'searchText', 'updatedAt'])
+        && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt == request.time)
         && str(request.resource.data.name, 1, 160) && str(request.resource.data.searchText, 0, 400)
         && optStr(request.resource.data, 'taxNumber', 40) && optStr(request.resource.data, 'notes', 2000);
       allow delete: if false;
@@ -62,7 +63,8 @@ service cloud.firestore {
     match /sites/{id} {
       allow read: if canView();
       allow create, update: if isDispatcher()
-        && request.resource.data.keys().hasOnly(['customerId', 'customerName', 'name', 'postalCode', 'city', 'street', 'accessNotes', 'searchText'])
+        && request.resource.data.keys().hasOnly(['customerId', 'customerName', 'name', 'postalCode', 'city', 'street', 'accessNotes', 'searchText', 'updatedAt'])
+        && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt == request.time)
         && exists(/databases/$(database)/documents/customers/$(request.resource.data.customerId))
         && (request.resource.data.customerName == get(/databases/$(database)/documents/customers/$(request.resource.data.customerId)).data.name
             || (resource != null && request.resource.data.customerName == resource.data.customerName))
@@ -121,5 +123,10 @@ service cloud.firestore {
       allow write: if false;
     }
     match /syncState/{id} { allow read, write: if false; }
+    // Listaindex (functions/src/lib/listIndex.ts): a teljes gyűjtemények helyett ezt olvassa a felület.
+    match /listIndex/{id} {
+      allow read: if canView() || isAdmin();
+      allow write: if false;
+    }
   }
 }

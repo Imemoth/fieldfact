@@ -4,10 +4,12 @@
  * A MiniCRM-be semmit nem ír. Ügyfélnek nem megy levél a szinkronizált munkákról.
  */
 import type { DocumentSnapshot, Transaction } from 'firebase-admin/firestore';
+import { freshIndex, refreshIndex } from './lib/listIndex';
 import { onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { timingSafeEqual } from 'node:crypto';
 import {
+  MINICRM_STATUS_LABELS,
   MINICRM_CATEGORY_ID,
   MINICRM_SYNC_STATUS_IDS,
   inSyncScope,
@@ -76,14 +78,28 @@ interface Ctx {
   systemId: string;
 }
 
+/** A párosítások gyorsítótára (1 olvasás a ~70 technikus-dokumentum helyett minden webhooknál). */
+const PAIRINGS_TTL_MS = 60 * 60_000;
+const pairingsRef = () => db.collection('syncState').doc('pairings');
+export async function invalidatePairings(): Promise<void> {
+  await pairingsRef().delete().catch(() => undefined);
+}
 async function loadPairings(): Promise<Map<string, TechnicianRef>> {
-  const snap = await col.technicians().get();
+  const cached = (await pairingsRef().get()).data();
+  let rows: { minicrmUserId: string; id: string; name: string }[];
+  if (cached && Date.now() - Number(cached.builtAt ?? 0) < PAIRINGS_TTL_MS && Array.isArray(cached.rows)) {
+    rows = cached.rows;
+  } else {
+    const snap = await col.technicians().get();
+    rows = snap.docs
+      .filter((d) => String(d.data().minicrmUserId ?? '').trim() && d.data().active === true)
+      .map((d) => ({ minicrmUserId: String(d.data().minicrmUserId).trim(), id: d.id, name: String(d.data().displayName ?? '') }));
+    await pairingsRef().set({ rows, builtAt: Date.now() });
+  }
   const map = new Map<string, TechnicianRef>();
-  for (const d of snap.docs) {
-    const id = String(d.data().minicrmUserId ?? '').trim();
-    if (!id || d.data().active !== true) continue;
-    const ref = { id: d.id, name: String(d.data().displayName ?? '') };
-    map.set(id, ref);
+  for (const r of rows) {
+    const ref = { id: r.id, name: r.name };
+    map.set(r.minicrmUserId, ref);
     if (ref.name) map.set(pairingNameKey(ref.name), ref);
   }
   return map;
@@ -139,6 +155,13 @@ async function syncProject(ctx: Ctx, projectId: string, statusId: string, given?
       keep.add(job.workOrderId);
       if (!job.technician && job.minicrmUserId) {
         ctx.summary.warnings.push(`Párosítatlan MiniCRM felhasználó #${job.minicrmUserId} (munkalap #${projectId}) – ütemezésre vár.`);
+      }
+      // Változatlan / zárolt munkánál a már beolvasott dokumentum elég: nincs tranzakció (olvasástakarékosság).
+      const ex = existing.docs.find((d) => d.id === job.workOrderId)?.data();
+      const pre = ex ? planUpsert({ status: ex.status, hash: String(ex.external?.hash ?? '') }, job) : null;
+      if (pre === 'unchanged' || pre === 'locked') {
+        ctx.summary[pre]++;
+        continue;
       }
       const res = await upsertJob(job);
       ctx.summary[res.action === 'create' ? 'created' : res.action === 'update' ? 'updated' : res.action === 'locked' ? 'locked' : 'unchanged']++;
@@ -418,7 +441,7 @@ async function acquireLease(trigger: string, leaseMs = LEASE_MS): Promise<boolea
 const releaseLease = () => db.collection('syncState').doc('minicrm').set({ runningUntil: null, lastFinishedAt: FieldValue.serverTimestamp() }, { merge: true });
 
 export interface RunOptions {
-  trigger: 'schedule' | 'manual' | 'webhook' | 'initial';
+  trigger: 'schedule' | 'manual' | 'webhook' | 'initial' | 'open';
   actorName: string;
   api?: MiniCrmApi;
   /** Csak ezt az adatlapot (webhook / kézi egy adatlap). */
@@ -465,12 +488,14 @@ export async function runMinicrmSyncOnce(opts: RunOptions): Promise<SyncSummary 
       for (const st of MINICRM_SYNC_STATUS_IDS) targets.push(...(await api.listProjects(st)).map((p) => ({ id: p.Id, statusId: p.StatusId || st })));
       // Korábban átvett, még nyitott munkalapok, amelyek adatlapja kikerült a listából → újraellenőrzés.
       const listed = new Set(targets.map((t) => t.id));
-      const open = await col.workOrders().where('external.source', '==', SOURCE).where('status', 'in', ['unscheduled', 'scheduled', 'in_progress']).get();
-      const gone = [...new Set(open.docs.map((d) => String(d.data().external.projectId)))].filter((id) => !listed.has(id));
+      // A munkalapok listaindexéből (néhány olvasás a teljes gyűjtemény helyett, lib/listIndex.ts).
+      const synced = (await freshIndex('workOrders', true)).filter((e) => e.data.external?.source === SOURCE);
+      const open = synced.filter((e) => ['unscheduled', 'scheduled', 'in_progress'].includes(String(e.data.status)));
+      const gone = [...new Set(open.map((e) => String(e.data.external.projectId)))].filter((id) => !listed.has(id));
       for (const id of gone) targets.push({ id, statusId: 'out_of_scope' });
       // Egy futás időkerete nem mindig elég az összesre: előbb a még át nem vett adatlapok jönnek,
       // így az egymást követő futások folytatják a betöltést (a MiniCRM-hívások száma korlátozott).
-      const known = new Set((await col.workOrders().where('external.source', '==', SOURCE).select('external.projectId').get()).docs.map((d) => String(d.get('external.projectId'))));
+      const known = new Set(synced.map((e) => String(e.data.external.projectId)));
       targets.sort((a, b) => Number(known.has(a.id)) - Number(known.has(b.id)));
     }
     const skipped = await forEachLimited(targets, opts.concurrency ?? 1, deadline, async (t) => {
@@ -486,6 +511,14 @@ export async function runMinicrmSyncOnce(opts: RunOptions): Promise<SyncSummary 
   } finally {
     if (full) await releaseLease();
   }
+  // A listák indexe a változások árán frissül (a felület és a térkép ebből olvas).
+  for (const kind of ['workOrders', 'sites', 'customers'] as const) {
+    try {
+      await refreshIndex(kind, { force: true });
+    } catch (e) {
+      summary.warnings.push(`Listaindex (${kind}) frissítése sikertelen: ${(e as Error).message}`);
+    }
+  }
   summary.warnings = [...new Set(summary.warnings)].slice(0, 200);
   summary.errors = summary.errors.slice(0, 200);
   await runRef.set({
@@ -500,6 +533,55 @@ export async function runMinicrmSyncOnce(opts: RunOptions): Promise<SyncSummary 
   });
   return { ...summary, runId: runRef.id };
 }
+
+/** Egy adatlap csendes frissítése (munkalap megnyitásakor): futásnapló csak tényleges változásnál. */
+export async function refreshProjectQuiet(projectId: string, actorName: string, api?: MiniCrmApi): Promise<SyncSummary> {
+  const cfg = minicrmConfig();
+  const summary = emptySummary();
+  const client = api ?? miniCrmClient(cfg);
+  const ctx: Ctx = { api: client, techByMinicrmId: await loadPairings(), contacts: new Map(), summary, baseUrl: cfg.baseUrl, systemId: cfg.systemId };
+  const startedAt = Date.now();
+  const project = await client.getProject(projectId);
+  // Az egy adatlapos lekérés a státusz NEVÉT adja (pl. „Telepítőhöz rendelve”), a lista az azonosítóját.
+  const raw = String(project.StatusId ?? '');
+  const statusId = /^\d+$/.test(raw) ? raw : (Object.entries(MINICRM_STATUS_LABELS).find(([, label]) => label === raw)?.[0] ?? 'out_of_scope');
+  // Biztonsági korlát: megnyitáskor csak frissítünk, visszavonni nem (az a webhook / teljes futás dolga,
+  // amely a státusz-azonosítót biztosan ismeri).
+  if (!(MINICRM_SYNC_STATUS_IDS as readonly string[]).includes(statusId) || isDeletedProject(project)) return summary;
+  await syncProject(ctx, projectId, statusId, project);
+  if (summary.created + summary.updated + summary.cancelled > 0 || summary.errors.length) {
+    await db.collection('syncRuns').doc().set({
+      trigger: 'open',
+      actorName,
+      projectId,
+      startedAt: Timestamp.fromMillis(startedAt),
+      finishedAt: FieldValue.serverTimestamp(),
+      durationMs: Date.now() - startedAt,
+      ...summary,
+      warnings: [...new Set(summary.warnings)].slice(0, 50),
+      ok: summary.errors.length === 0,
+    });
+    await refreshIndex('workOrders', { force: true }).catch(() => undefined);
+  }
+  return summary;
+}
+
+/** Munkalap megnyitásakor: legfeljebb 5 percenként egyszer megnézzük a MiniCRM-ben, változott-e az adatlap. */
+export const OPEN_REFRESH_MS = 5 * 60_000;
+export const refreshFromMinicrm = callable<{ workOrderId: string }, { status: 'skip' | 'recent' | 'checked'; changed?: boolean; error?: string }>(async (req) => {
+  const actor = await requireUser(req, 'dispatcher', 'viewer');
+  const id = reqString(req.data?.workOrderId, 'munkalap', 128);
+  const ref = col.workOrders().doc(id);
+  const wo = (await ref.get()).data();
+  if (!wo || wo.external?.source !== SOURCE || !wo.external?.projectId || wo.status === 'completed') return { status: 'skip' };
+  const last = wo.external?.checkedAt instanceof Timestamp ? wo.external.checkedAt.toMillis() : 0;
+  if (Date.now() - last < OPEN_REFRESH_MS) return { status: 'recent' };
+  const sum = await refreshProjectQuiet(String(wo.external.projectId), actor.name);
+  // A szinkron az `external` mezőt egészében írja, ezért az ellenőrzés idejét utána rögzítjük;
+  // updatedAt nélkül, hogy a puszta ellenőrzés ne számítson változásnak (listaindex).
+  await ref.update({ 'external.checkedAt': Timestamp.now() }).catch(() => undefined);
+  return { status: 'checked', changed: sum.created + sum.updated + sum.cancelled > 0, error: sum.errors[0] };
+});
 
 // ---------- Cloud Functions ----------
 export const runMinicrmSync = callable<{ projectId?: string }, SyncSummary & { runId: string; skipped?: boolean; queued?: boolean }>(async (req) => {
@@ -619,5 +701,6 @@ export const setMinicrmPairing = callable<{ technicianId: string; minicrmUserId:
       actor: userActor(actor),
     });
   });
+  await invalidatePairings();
   return { ok: true };
 });

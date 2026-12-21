@@ -1,12 +1,14 @@
 import { Injectable } from '@angular/core';
-import { addDoc, collection, doc, orderBy, query, setDoc, Timestamp, where } from 'firebase/firestore';
+import { addDoc, collection, doc, orderBy, query, serverTimestamp, setDoc, Timestamp, where } from 'firebase/firestore';
 import { map, type Observable } from 'rxjs';
 import { compareHu, normalizeSearch } from '@shared';
 import type { Area, Contact, Customer, DomainEvent, Service, Site, Skill, StaffUser, TechnicianProfile, Visit, WorkOrder, WorkOrderStatus } from '@shared';
 import { CatalogRepository, CustomerRepository, StaffRepository, VisitRepository, WorkOrderRepository } from '../../core/ports';
 import { firebase } from './firebase-app';
 import { watchDoc, watchQuery, watchQueryServerFirst } from './convert';
+import { watchIndexed } from './list-index';
 
+const ms = (d: unknown) => (d instanceof Date ? d.getTime() : 0);
 const byName = <T extends { name: string }>(l: T[]) => [...l].sort((a, b) => compareHu(a.name, b.name));
 const clean = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([k, v]) => k !== 'id' && v !== undefined));
 
@@ -45,24 +47,25 @@ export class FirebaseCatalogRepository extends CatalogRepository {
 @Injectable()
 export class FirebaseCustomerRepository extends CustomerRepository {
   private db = firebase().db;
+  /** A teljes lista a listaindexből (néhány olvasás a ~1000 dokumentum helyett). */
   customers(): Observable<Customer[]> {
-    return watchQuery<Customer>(collection(this.db, 'customers')).pipe(map(byName));
+    return watchIndexed<Customer>('customers').pipe(map(byName));
   }
   customer(id: string) {
     return watchDoc<Customer>(doc(this.db, 'customers', id));
   }
   saveCustomer(c: Omit<Customer, 'id'> & { id?: string }) {
-    return upsert('customers', { ...c, taxNumber: c.taxNumber ?? '', notes: c.notes ?? '', searchText: normalizeSearch(`${c.name} ${c.taxNumber ?? ''}`) });
+    return upsert('customers', { ...c, updatedAt: serverTimestamp(), taxNumber: c.taxNumber ?? '', notes: c.notes ?? '', searchText: normalizeSearch(`${c.name} ${c.taxNumber ?? ''}`) });
   }
   sites(customerId?: string): Observable<Site[]> {
-    const ref = collection(this.db, 'sites');
-    return watchQuery<Site>(customerId ? query(ref, where('customerId', '==', customerId)) : ref).pipe(map(byName));
+    if (!customerId) return watchIndexed<Site>('sites').pipe(map(byName));
+    return watchQuery<Site>(query(collection(this.db, 'sites'), where('customerId', '==', customerId))).pipe(map(byName));
   }
   site(id: string) {
     return watchDoc<Site>(doc(this.db, 'sites', id));
   }
   saveSite(s: Omit<Site, 'id'> & { id?: string }) {
-    return upsert('sites', { ...s, accessNotes: s.accessNotes ?? '', searchText: normalizeSearch(`${s.name} ${s.customerName} ${s.postalCode} ${s.city} ${s.street}`) });
+    return upsert('sites', { ...s, updatedAt: serverTimestamp(), accessNotes: s.accessNotes ?? '', searchText: normalizeSearch(`${s.name} ${s.customerName} ${s.postalCode} ${s.city} ${s.street}`) });
   }
   contacts(customerId: string): Observable<Contact[]> {
     return watchQuery<Contact>(query(collection(this.db, 'contacts'), where('customerId', '==', customerId))).pipe(map(byName));
@@ -76,8 +79,10 @@ export class FirebaseCustomerRepository extends CustomerRepository {
 export class FirebaseWorkOrderRepository extends WorkOrderRepository {
   private db = firebase().db;
   workOrders(status?: WorkOrderStatus): Observable<WorkOrder[]> {
-    const ref = collection(this.db, 'workOrders');
-    return watchQuery<WorkOrder>(status ? query(ref, where('status', '==', status), orderBy('createdAt', 'desc')) : query(ref, orderBy('createdAt', 'desc')));
+    // Listaindexből (functions/src/lib/listIndex.ts); szűrés és rendezés helyben.
+    return watchIndexed<WorkOrder>('workOrders').pipe(
+      map((l) => l.filter((w) => !status || w.status === status).sort((a, b) => ms(b.createdAt) - ms(a.createdAt))),
+    );
   }
   workOrder(id: string) {
     return watchDoc<WorkOrder>(doc(this.db, 'workOrders', id));

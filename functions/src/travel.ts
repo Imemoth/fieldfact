@@ -27,6 +27,7 @@ import { addEvent, userActor } from './lib/events';
 import { FieldValue, col, db, tsToMs } from './lib/firebase';
 import { jobOf } from './lib/booking';
 import { durationsTo, geocode, orsEnabled } from './lib/ors';
+import { freshIndex, refreshIndex } from './lib/listIndex';
 import { loadAreas, loadSkillNames, loadTechnicians } from './lib/repo';
 import { minicrmConfig } from './minicrmSync';
 
@@ -61,10 +62,10 @@ export async function geocodeSite(ref: DocumentReference, d: Record<string, unkn
   // Ha az utca nem található, legalább a település (irányítószám + város) koordinátája.
   if (!hit && (d.postalCode || d.city)) hit = await geocode([d.postalCode, d.city].filter(Boolean).join(' '), { layers: 'locality,postalcode,localadmin' });
   if (!hit) {
-    await ref.set({ geoStatus: 'not_found', geoQuery: query, geoAt: FieldValue.serverTimestamp() }, { merge: true });
+    await ref.set({ geoStatus: 'not_found', geoQuery: query, geoAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     return null;
   }
-  await ref.set({ geo: hit.geo, geoStatus: 'ok', geoQuery: query, geoLabel: hit.label.slice(0, 200), geoAt: FieldValue.serverTimestamp() }, { merge: true });
+  await ref.set({ geo: hit.geo, geoStatus: 'ok', geoQuery: query, geoLabel: hit.label.slice(0, 200), geoAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
   return hit.geo;
 }
 
@@ -82,9 +83,9 @@ export async function geocodePendingSites(opts: { budgetMs: number; max?: number
   if (!orsEnabled()) return { ...sum, error: 'ORS_API_KEY nincs beállítva.' };
   const deadline = Date.now() + opts.budgetMs;
   const max = opts.max ?? 2000;
-  const snap = await col.sites().get();
-  const pending = snap.docs.filter((d) => needsGeocode(d.data()));
-  sum.checked = snap.size;
+  const all = await freshIndex('sites');
+  const pending = all.filter((e) => needsGeocode(e.data)).map((e) => ({ ref: col.sites().doc(e.id), data: () => e.data }));
+  sum.checked = all.length;
   let i = 0;
   for (; i < pending.length && i < max && Date.now() < deadline; i++) {
     const t0 = Date.now();
@@ -100,6 +101,7 @@ export async function geocodePendingSites(opts: { budgetMs: number; max?: number
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   }
   sum.remaining = pending.length - i;
+  if (sum.geocoded + sum.notFound) await refreshIndex('sites', { force: true }).catch(() => undefined);
   return sum;
 }
 
@@ -346,13 +348,13 @@ export const setSiteLocation = callable<{ siteId: string; lat?: number | null; l
   const snap = await ref.get();
   if (!snap.exists) fail('NOT_FOUND');
   if (req.data.lat === null || req.data.lat === undefined) {
-    await ref.set({ geo: FieldValue.delete(), geoStatus: FieldValue.delete(), geoQuery: FieldValue.delete(), geoLabel: FieldValue.delete() }, { merge: true });
+    await ref.set({ geo: FieldValue.delete(), geoStatus: FieldValue.delete(), geoQuery: FieldValue.delete(), geoLabel: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     const g = orsEnabled() ? await ensureSiteGeo(siteId).catch(() => null) : null;
     return { ok: true, geo: g?.geo ?? null };
   }
   const geo = { lat: reqNumber(req.data.lat, 'szélesség'), lng: reqNumber(req.data.lng, 'hosszúság') };
   if (!isValidGeo(geo) || geo.lat < 45.5 || geo.lat > 48.7 || geo.lng < 16 || geo.lng > 23) fail('VALIDATION', 'A koordináta nem Magyarország területére esik.');
-  await ref.set({ geo, geoStatus: 'manual', geoAt: FieldValue.serverTimestamp() }, { merge: true });
+  await ref.set({ geo, geoStatus: 'manual', geoAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
   await db.runTransaction(async (tx) => {
     addEvent(tx, { type: 'SITE_LOCATION_SET', message: `Objektum koordinátája kézzel megadva: ${snap.data()!.name}`, actor: userActor(actor), data: { siteId } });
   });
@@ -404,10 +406,10 @@ export const geocodeSites = callable<Record<string, never>, GeocodeSummary & { q
 /** Koordináta-állapot összesítő a helyszínekről (a MiniCRM-oldal kártyájához). */
 export const geocodeStatus = callable<Record<string, never>, { total: number; ok: number; manual: number; notFound: number; pending: number; orsEnabled: boolean }>(async (req) => {
   await requireUser(req, 'admin', 'dispatcher');
-  const snap = await col.sites().get();
-  const r = { total: snap.size, ok: 0, manual: 0, notFound: 0, pending: 0, orsEnabled: orsEnabled() };
-  for (const d of snap.docs) {
-    const x = d.data();
+  const all = await freshIndex('sites');
+  const r = { total: all.length, ok: 0, manual: 0, notFound: 0, pending: 0, orsEnabled: orsEnabled() };
+  for (const d of all) {
+    const x = d.data;
     if (needsGeocode(x)) r.pending++;
     else if (x.geoStatus === 'manual') r.manual++;
     else if (x.geoStatus === 'not_found') r.notFound++;
@@ -436,12 +438,10 @@ export interface MapPoint {
 }
 
 async function buildMapPoints(): Promise<{ points: MapPoint[]; missingGeo: number }> {
-  const wos = await col.workOrders().where('status', 'in', ACTIVE_STATUSES).get();
-  const siteIds = [...new Set(wos.docs.map((w) => String(w.data().siteId ?? '')).filter(Boolean))];
-  const sites = new Map<string, Record<string, unknown>>();
-  for (let i = 0; i < siteIds.length; i += 300) {
-    for (const s of await db.getAll(...siteIds.slice(i, i + 300).map((id) => col.sites().doc(id)))) sites.set(s.id, s.data() ?? {});
-  }
+  // Listaindexből (lib/listIndex.ts): néhány szilánk-olvasás a teljes munkalap- és helyszín-gyűjtemény helyett.
+  const [woIdx, siteIdx] = await Promise.all([freshIndex('workOrders'), freshIndex('sites')]);
+  const wos = { docs: woIdx.filter((e) => ACTIVE_STATUSES.includes(String(e.data.status))).map((e) => ({ id: e.id, data: () => e.data })) };
+  const sites = new Map<string, Record<string, unknown>>(siteIdx.map((e) => [e.id, e.data]));
   const points: MapPoint[] = [];
   let missingGeo = 0;
   for (const w of wos.docs) {

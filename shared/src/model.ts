@@ -125,6 +125,8 @@ export interface ExternalRef {
   deadlineDate: LocalDate | null;
   url: string;
   syncedAt?: Date;
+  /** Utolsó megnyitáskori ellenőrzés a MiniCRM-ben. */
+  checkedAt?: Date;
 }
 
 export interface WorkOrder {
@@ -198,7 +200,7 @@ export interface DomainEvent {
 
 export interface SyncRun {
   id: string;
-  trigger: 'schedule' | 'manual' | 'webhook' | 'initial';
+  trigger: 'schedule' | 'manual' | 'webhook' | 'initial' | 'open';
   actorName: string;
   projectId: string | null;
   startedAt: Date;

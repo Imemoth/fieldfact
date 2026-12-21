@@ -12,11 +12,25 @@ import type { GeoPoint, Role, VisitOutcome, WeeklyHours } from '@shared';
 import { emulatorHost, firebase } from './firebase-app';
 import { base64ToBlob } from '../../ui/ui';
 
-async function call<R>(name: string, data: unknown): Promise<R> {
+/** Módosító műveletek → az érintett listaindexek azonnali frissítése (data/firebase/list-index.ts). */
+const INDEX_AFTER: Record<string, string[]> = {
+  createWorkOrder: ['workOrders'],
+  updateWorkOrder: ['workOrders'],
+  cancelWorkOrder: ['workOrders'],
+  scheduleVisit: ['workOrders'],
+  cancelVisit: ['workOrders'],
+  startVisit: ['workOrders'],
+  completeVisit: ['workOrders'],
+  setSiteLocation: ['sites'],
+};
+
+export async function call<R>(name: string, data: unknown): Promise<R> {
   try {
     // Élesben (apiBaseUrl) a műveletek Netlify-függvényként futnak, ugyanazzal a callable protokollal (docs/NETLIFY.md).
     const fn = environment.apiBaseUrl ? httpsCallableFromURL(firebase().functions, `${environment.apiBaseUrl}/api/${name}`) : httpsCallable(firebase().functions, name);
     const res = await fn(data);
+    const kinds = INDEX_AFTER[name];
+    if (kinds) void call('refreshLists', { kinds, force: true }).catch(() => undefined);
     return res.data as R;
   } catch (e) {
     throw toAppError(e);
@@ -136,6 +150,9 @@ export class FirebaseMinicrmSyncApi extends MinicrmSyncApi {
   }
   async setPairing(technicianId: string, minicrmUserId: string | null) {
     await call('setMinicrmPairing', { technicianId, minicrmUserId });
+  }
+  refreshWorkOrder(workOrderId: string) {
+    return call<{ status: 'skip' | 'recent' | 'checked'; changed?: boolean; error?: string }>('refreshFromMinicrm', { workOrderId });
   }
 }
 

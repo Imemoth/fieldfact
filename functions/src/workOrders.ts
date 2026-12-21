@@ -8,6 +8,7 @@ import { addEvent, userActor } from './lib/events';
 import { FieldValue, capacityId, col, db, msToTs, tsToMs } from './lib/firebase';
 import { bookedMinutes } from '../../shared/src/scheduling';
 import { queueMail } from './lib/mail';
+import { removeFromIndex } from './lib/listIndex';
 import { manageUrl } from './lib/booking';
 import { hashToken, newToken } from './lib/tokens';
 
@@ -70,6 +71,7 @@ export const createWorkOrder = callable<{ siteId: string; serviceId: string; con
       visitCount: 0,
       bookingLinkExpiresAt: null,
       createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
       createdBy: actor.uid,
       createdByName: actor.name,
       completedAt: null,
@@ -182,6 +184,7 @@ export const deleteWorkOrder = callable<{ id: string }, { ok: true }>(async (req
     tx.delete(ref);
     addEvent(tx, { type: 'WORK_ORDER_DELETED', message: `Munkalap törölve: ${wo.number}`, actor: userActor(actor), workOrderId: id, siteId: wo.siteId, customerId: wo.customerId });
   });
+  await removeFromIndex('workOrders', id);
   return { ok: true };
 });
 

@@ -9,7 +9,7 @@ import { errorText } from '../../core/errors';
 import { UI } from '../../ui/ui';
 import { PageHeaderComponent } from '../../ui/page-header.component';
 
-const TRIGGER_LABELS: Record<SyncRun['trigger'], string> = { schedule: 'Ütemezett', manual: 'Kézi', webhook: 'Webhook', initial: 'Kezdeti betöltés' };
+const TRIGGER_LABELS: Record<SyncRun['trigger'], string> = { schedule: 'Ütemezett', manual: 'Kézi', webhook: 'Webhook', initial: 'Kezdeti betöltés', open: 'Megnyitáskor' };
 
 /** MiniCRM Munkalap → FieldFact szinkron: futások, kézi indítás, telepítő-párosítás (docs/MINICRM-SYNC.md). */
 @Component({

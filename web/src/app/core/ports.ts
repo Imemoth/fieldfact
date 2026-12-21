@@ -188,6 +188,8 @@ export abstract class MinicrmSyncApi {
   abstract runs(): Observable<SyncRun[]>;
   abstract runSync(projectId?: string): Promise<MinicrmSyncResult>;
   abstract setPairing(technicianId: string, minicrmUserId: string | null): Promise<void>;
+  /** Munkalap megnyitásakor: változott-e a MiniCRM-adatlap (legfeljebb 5 percenként ellenőriz). */
+  abstract refreshWorkOrder(workOrderId: string): Promise<{ status: 'skip' | 'recent' | 'checked'; changed?: boolean; error?: string }>;
 }
 
 /** Menetidős kiosztási segéd és térkép (functions/src/travel.ts). */
