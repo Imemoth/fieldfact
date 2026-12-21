@@ -25,6 +25,7 @@ interface TimelineItem {
   visit?: Visit;
   event?: DomainEvent;
 }
+import { minicrmContactUrl } from '../../core/minicrm-links';
 
 @Component({
   selector: 'ff-work-order-detail-page',
@@ -84,7 +85,9 @@ interface TimelineItem {
                 <div class="fw-semibold"><a [routerLink]="['/objektumok', w.siteId]">{{ w.snapshot.siteName }}</a></div>
                 <div class="small">{{ w.snapshot.siteAddress }}</div>
                 <ff-map-link [address]="w.snapshot.siteAddress" />
-                <div class="small ff-muted">Ügyfél: <a [routerLink]="['/ugyfelek', w.customerId]">{{ w.snapshot.customerName }}</a></div>
+                <div class="small ff-muted">Ügyfél: <a [routerLink]="['/ugyfelek', w.customerId]">{{ w.snapshot.customerName }}</a>
+                  @if (contactUrl(w.customerId); as cu) { <a class="ms-2 text-nowrap" [href]="cu" target="_blank" rel="noopener noreferrer" title="Az ügyfél megnyitása a MiniCRM címjegyzékében">MiniCRM <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a> }
+                </div>
                 @if (w.snapshot.accessNotes) { <div class="ff-callout small mt-2"><strong>Bejutás:</strong> {{ w.snapshot.accessNotes }}</div> }
               </section>
               <section class="ff-card" aria-labelledby="g-contact">
@@ -217,6 +220,7 @@ export class WorkOrderDetailPage {
   /** Ügyféllinkes foglalás (éles, MiniCRM-mel összekötött üzemben kikapcsolva – docs/NETLIFY.md). */
   protected readonly customerLinks = environment.features.customerLinks;
   protected readonly minicrmUrl = environment.minicrmUrl;
+  protected readonly contactUrl = (customerId: string) => minicrmContactUrl(environment.minicrmUrl, customerId);
   id = input.required<string>();
   private readonly woRepo = inject(WorkOrderRepository);
   private readonly visitRepo = inject(VisitRepository);

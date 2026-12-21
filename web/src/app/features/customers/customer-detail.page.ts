@@ -8,6 +8,8 @@ import { CustomerRepository, WorkOrderRepository } from '../../core/ports';
 import { ToastService } from '../../core/toast.service';
 import { errorText } from '../../core/errors';
 import { UI } from '../../ui/ui';
+import { minicrmContactUrl } from '../../core/minicrm-links';
+import { environment } from '../../../environments/environment';
 import { PageHeaderComponent } from '../../ui/page-header.component';
 
 @Component({
@@ -19,6 +21,10 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
       @if (!isNew() && customer() === undefined) { <ff-loading /> }
       @else if (!isNew() && customer() === null) { <ff-empty text="Az ügyfél nem található." /> }
       @else {
+        @if (contactUrl(); as cu) {
+          <div class="ff-callout small mb-3"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Az ügyfél a MiniCRM-ből szinkronizálódik.
+            <a class="ms-1" [href]="cu" target="_blank" rel="noopener noreferrer">Megnyitás a MiniCRM-ben <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></div>
+        }
         <div class="row g-3">
           <div class="col-lg-5">
             <form class="ff-card" [formGroup]="form" (ngSubmit)="save()" novalidate aria-labelledby="c-data">
@@ -116,6 +122,7 @@ export class CustomerDetailPage {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly isNew = () => this.id() === 'uj';
+  protected readonly contactUrl = () => (this.isNew() ? null : minicrmContactUrl(environment.minicrmUrl, this.id()));
   private readonly id$ = toObservable(this.id);
   protected readonly customer = toSignal<Customer | null | undefined>(this.id$.pipe(switchMap((id) => (id === 'uj' ? of(null) : this.repo.customer(id)))));
   protected readonly sites = toSignal(this.id$.pipe(switchMap((id) => (id === 'uj' ? of([] as Site[]) : this.repo.sites(id)))), { initialValue: [] as Site[] });
