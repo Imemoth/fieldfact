@@ -18,7 +18,7 @@ import { UI, downloadBlob } from '../../ui/ui';
       <a routerLink="/feladataim" class="ff-back-link">‹ Feladataim</a>
       @if (denied()) { <ff-error text="Ez a kiszállás nem érhető el számodra." /> }
       @else if (visit() === undefined) { <ff-loading /> }
-      @else if (visit() === null) { <ff-empty text="A kiszállás nem található." /> }
+      @else if (visit() === null) { <ff-empty text="Ez a kiszállás nem található, vagy nem érhető el számodra." /> }
       @else {
         @let v = visit()!;
         <header class="ff-visit-head">

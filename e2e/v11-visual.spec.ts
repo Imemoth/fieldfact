@@ -5,7 +5,6 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { Timestamp } from 'firebase-admin/firestore';
 import { db } from '../scripts/admin-env';
 import { zonedMs } from '../shared/src/time';
 import { USERS, login } from './helpers';
@@ -30,11 +29,15 @@ async function seedVisit(id: string, techId: string, techName: string, date: str
     serviceName: 'Tűzjelző rendszer éves karbantartása', durationMinutes: minutesLong, travelBufferMinutes: 30, requiredSkillIds: ['fire'],
     contactName: 'Kiss Katalin', contactEmail: 'kiss.katalin@pelda-uzletlanc.example.test', description: 'Megjelenítési próba.',
   };
+  await db.collection('workOrders').doc(`wo-${id}`).set({
+    number: `FF-T-${id.slice(-4)}`, status: 'scheduled', customerId: 'c-pelda', siteId: 's-pecs', serviceId: 'fire-maintenance', contactId: 'k-kiss', snapshot: snap,
+    activeVisitId: id, activeVisitStart: new Date(start), activeTechnicianId: techId, activeTechnicianName: techName, accessTechnicianIds: [techId], visitCount: 1, createdBy: 'u-dispatcher',
+  });
   await db.collection('visits').doc(id).set({
     workOrderId: `wo-${id}`, workOrderNumber: `FF-T-${id.slice(-4)}`, siteId: 's-pecs', customerId: 'c-pelda', postalCode: '7621',
-    technicianId: techId, technicianName: techName, start: Timestamp.fromMillis(start), end: Timestamp.fromMillis(start + minutesLong * 60_000),
+    technicianId: techId, technicianName: techName, start: new Date(start), end: new Date(start + minutesLong * 60_000),
     travelBufferMinutes: 30, localDate: date, status: 'scheduled', outcome: null, startedAt: null, finishedAt: null, workDone: null,
-    customerNote: null, internalNote: null, followupReason: null, snapshot: snap, previousVisits: [], createdAt: Timestamp.now(),
+    customerNote: null, internalNote: null, followupReason: null, snapshot: snap, previousVisits: [], createdAt: new Date(),
   });
 }
 

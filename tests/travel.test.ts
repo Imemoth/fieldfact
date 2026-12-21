@@ -1,4 +1,4 @@
-/** Menetidős kiosztási segéd (functions/src/travel.ts), hamis openrouteservice-szel (scripts/fake-minicrm.ts). */
+/** Menetidős kiosztási segéd (server/src/travel.ts), hamis openrouteservice-szel (scripts/fake-minicrm.ts). */
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { emptyState, startFakeMiniCrm } from '../scripts/fake-minicrm';

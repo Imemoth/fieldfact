@@ -6,7 +6,7 @@ import { errorText } from '../../core/errors';
 import { UI, base64ToBlob, downloadBlob } from '../../ui/ui';
 import { PageHeaderComponent } from '../../ui/page-header.component';
 
-/** Helyi levélnézet – csak emulátoros futásnál (D-11). Valódi címzett nem kap levelet. */
+/** Helyi levélnézet – csak helyi futtatásnál (D-11). Valódi címzett nem kap levelet. */
 @Component({
   selector: 'ff-mailbox-page',
   imports: [PageHeaderComponent, ...UI],
@@ -17,10 +17,10 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
         <i class="bi bi-cone-striped" aria-hidden="true"></i>
         <span>Tesztfelület – a levelek nem kerülnek kézbesítésre</span>
       </div>
-      <ff-page-header title="Helyi levélnézet" description="A rendszer által előállított levelek helyi másolata (emulátoros futás). Valódi címzett nem kap levelet.">
+      <ff-page-header title="Helyi levélnézet" description="A rendszer által előállított levelek helyi másolata. Valódi címzett nem kap levelet.">
         <button type="button" class="btn btn-ff" (click)="load()"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Frissítés</button>
       </ff-page-header>
-      @if (!api.enabled) { <ff-error text="A levélnézet csak helyi (emulátoros) futtatásnál érhető el." /> }
+      @if (!api.enabled) { <ff-error text="A levélnézet csak helyi futtatásnál érhető el." /> }
       @else if (error()) { <ff-error [text]="error()!" [retryable]="true" (retry)="load()" /> }
       @else if (list() === null) { <ff-loading /> }
       @else {

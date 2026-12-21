@@ -1,5 +1,7 @@
 # FieldFact – Döntések és feltételezések
 
+> **Vercel + Supabase ág:** ez a leírás az eredeti, Firebase-alapú változatról szól. Az üzleti szabályok változatlanok, a technikai felépítést lásd: [VERCEL-SUPABASE.md](VERCEL-SUPABASE.md).
+
 Formátum: döntés · indoklás · következmény. Minden döntés módosítható; az érintett konstansok helye zárójelben.
 
 | ID | Döntés | Indoklás | Következmény |

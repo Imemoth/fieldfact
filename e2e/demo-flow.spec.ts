@@ -133,7 +133,7 @@ test('4. A-02: csak technikus fiók idegen munkalapot közvetlen URL-lel sem ér
   await page.goto('/munkalapok/wo-minta');
   await expect(page.getByRole('heading', { name: 'Nincs jogosultságod ehhez az oldalhoz' })).toBeVisible();
   await page.goto('/feladataim/v-minta');
-  await expect(page.getByText('Ez a kiszállás nem érhető el számodra.')).toBeVisible();
+  await expect(page.getByText('Ez a kiszállás nem található, vagy nem érhető el számodra.')).toBeVisible();
   await ctx.close();
 });
 

@@ -1,5 +1,7 @@
 # FieldFact – Architektúra
 
+> **Vercel + Supabase ág:** ez a leírás az eredeti, Firebase-alapú változatról szól. Az üzleti szabályok változatlanok, a technikai felépítést lásd: [VERCEL-SUPABASE.md](VERCEL-SUPABASE.md).
+
 ## 1. Áttekintés
 
 ```mermaid

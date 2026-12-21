@@ -1,20 +1,15 @@
 node_modules/
 dist/
-functions/lib/
+.vercel/
 .angular/
 coverage/
 *.log
-firebase-debug*.log
-firestore-debug.log
-ui-debug.log
-pubsub-debug.log
-.firebase/
 .env
 .env.local
-functions/.env.local
+server/.env*
+supabase/functions/.env
 test-results/
 playwright-report/
-emulator-data/
 artifacts/
 # a megbízás fájlja nem kerül verziókezelésbe
 FieldFact-fejlesztoi-prompt.md

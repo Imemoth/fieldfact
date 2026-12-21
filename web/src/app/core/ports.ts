@@ -1,7 +1,6 @@
 /**
  * Portok (docs/ARCHITECTURE.md 2. fejezet). A komponensek és feature szolgáltatások
- * csak ezeket az absztrakciókat látják; a Firebase-implementáció a data/firebase mappában van.
- * A későbbi NestJS REST backendhez új adapterek készülnek ugyanezekre az osztályokra.
+ * csak ezeket az absztrakciókat látják; a Supabase-implementáció a data/supabase mappában van.
  */
 import type { Observable } from 'rxjs';
 import type {
@@ -37,7 +36,7 @@ export abstract class AuthPort {
   abstract signIn(email: string, password: string): Promise<void>;
   abstract signOut(): Promise<void>;
   /** Jelszó beállítása meghívó linkről; visszaadja az e-mail-címet. */
-  abstract confirmPasswordSetup(oobCode: string, newPassword: string): Promise<string>;
+  abstract confirmPasswordSetup(token: string, newPassword: string): Promise<string>;
 }
 
 export abstract class CatalogRepository {
@@ -97,8 +96,6 @@ export abstract class OperationsApi {
   abstract inviteStaff(input: { email: string; displayName: string; roles: Role[] }): Promise<{ setupLink?: string }>;
   abstract updateStaff(input: { uid: string; roles?: Role[]; active?: boolean; displayName?: string; email?: string }): Promise<void>;
   abstract resendInvite(uid: string): Promise<{ setupLink?: string }>;
-  /** A Firebase saját jelszó-visszaállító levele (Spark csomagon is ingyenes). */
-  abstract sendPasswordEmail(email: string): Promise<void>;
   abstract saveTechnicianProfile(input: { uid: string; areaIds: string[]; skillIds: string[]; workingHours: WeeklyHours }): Promise<void>;
   abstract addAbsence(input: { uid: string; start: number; end: number; reason: string }): Promise<void>;
   abstract removeAbsence(uid: string, absenceId: string): Promise<void>;
@@ -179,7 +176,7 @@ export interface MinicrmSyncResult {
   warnings: string[];
   errors: string[];
   skipped?: boolean;
-  /** Netlify: a teljes futás háttérben indult, az eredmény a futásnaplóban jelenik meg. */
+  /** A teljes futás a háttérben indult, az eredmény a futásnaplóban jelenik meg. */
   queued?: boolean;
 }
 
@@ -192,7 +189,7 @@ export abstract class MinicrmSyncApi {
   abstract refreshWorkOrder(workOrderId: string): Promise<{ status: 'skip' | 'recent' | 'checked'; changed?: boolean; error?: string }>;
 }
 
-/** Menetidős kiosztási segéd és térkép (functions/src/travel.ts). */
+/** Menetidős kiosztási segéd és térkép (server/src/travel.ts). */
 export interface TravelOptionsDto {
   date: string;
   siteGeo: GeoPoint | null;

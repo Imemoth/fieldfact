@@ -1,5 +1,5 @@
 /**
- * MiniCRM Munkalap → FieldFact leképezés (tiszta, Firebase-független logika).
+ * MiniCRM Munkalap → FieldFact leképezés (tiszta, adatbázistól független logika).
  * Terv: docs/MINICRM-SYNC.md. Irány: csak MiniCRM → FieldFact.
  *
  * Adatvédelmi szabály (felhasználói döntés, 2026-12-19): személyes adat nem kerül át.

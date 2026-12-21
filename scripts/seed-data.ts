@@ -1,24 +1,14 @@
 /**
- * Demóadatok betöltése a HELYI EMULÁTORBA (szintetikus adatok, D-21).
- *   npm run seed            – törli az emulátor adatait és újratölti
+ * Demóadatok betöltése a HELYI Supabase adatbázisba (szintetikus adatok, D-21).
+ *   npm run seed            – törli a helyi adatokat és újratölti
  * Minden demófiók jelszava: Demo1234!
  */
-import { Timestamp } from 'firebase-admin/firestore';
-import { PROJECT_ID, USE_EMULATOR, createStaff, db } from './admin-env';
+import { clearAll, createStaff, db } from './admin-env';
 import { addDays, localDateOf, zonedMs, isoWeekday } from '../shared/src/time';
 import { normalizeSearch } from '../shared/src/text';
 
 const PASSWORD = 'Demo1234!';
-const FS = process.env.FIRESTORE_EMULATOR_HOST!;
-const AUTH = process.env.FIREBASE_AUTH_EMULATOR_HOST!;
-
-async function clear() {
-  const r1 = await fetch(`http://${FS}/emulator/v1/projects/${PROJECT_ID}/databases/(default)/documents`, { method: 'DELETE' });
-  const r2 = await fetch(`http://${AUTH}/emulator/v1/projects/${PROJECT_ID}/accounts`, { method: 'DELETE' });
-  if (!r1.ok || !r2.ok) throw new Error(`Emulátor törlés sikertelen (${r1.status}/${r2.status}). Fut az emulátor?`);
-}
-
-const ts = (ms: number) => Timestamp.fromMillis(ms);
+const ts = (ms: number) => new Date(ms);
 /** A következő munkanap (hétfő–péntek) a megadott naptól. */
 function nextWeekday(from: string): string {
   let d = from;
@@ -26,9 +16,8 @@ function nextWeekday(from: string): string {
   return d;
 }
 
-export async function seedDemo(opts: { quiet?: boolean } = {}) {
-  if (!USE_EMULATOR) throw new Error('A seed csak emulátorra futtatható.');
-  await clear();
+export async function seedDemo(opts: { quiet?: boolean; logins?: boolean } = {}) {
+  await clearAll();
   const now = Date.now();
   const today = localDateOf(now);
 
@@ -61,7 +50,7 @@ export async function seedDemo(opts: { quiet?: boolean } = {}) {
     { uid: 'u-nagy', email: mk('nagy.noemi'), displayName: 'Nagy Noémi', roles: ['technician'] },
     { uid: 'u-szabo', email: mk('szabo.sandor'), displayName: 'Szabó Sándor', roles: ['technician'] },
   ];
-  for (const s of staff) await createStaff({ ...s, password: PASSWORD });
+  for (const s of staff) await createStaff({ ...s, password: opts.logins === false ? undefined : PASSWORD });
   const profiles: Record<string, { areaIds: string[]; skillIds: string[] }> = {
     'u-kovacs': { areaIds: ['budapest'], skillIds: ['fire', 'hvac', 'alarm'] },
     'u-toth': { areaIds: ['pecs'], skillIds: ['fire', 'hvac', 'alarm'] },
@@ -121,7 +110,6 @@ export async function seedDemo(opts: { quiet?: boolean } = {}) {
     workDone: 'Érzékelők tesztelése, központ naplójának ellenőrzése. Hiba nem volt.', customerNote: 'Minden rendben.', internalNote: 'A 3. zóna akkuja fél éven belül cserélendő.',
     followupReason: null, snapshot: snapshotPecs, previousVisits: [], createdAt: ts(pastStart - 5 * 86400_000),
   });
-  await db.collection('capacityDays').doc(`u-toth_${pastDate}`).set({ technicianId: 'u-toth', localDate: pastDate, bookings: [{ visitId: 'v-history', start: ts(pastStart), end: ts(pastStart + 3600_000), bufferMinutes: 30 }], bookedMinutes: 60 });
 
   const futDate = nextWeekday(addDays(today, 2));
   const futStart = zonedMs(futDate, '10:00');
@@ -143,18 +131,17 @@ export async function seedDemo(opts: { quiet?: boolean } = {}) {
     status: 'scheduled', outcome: null, startedAt: null, finishedAt: null, workDone: null, customerNote: null, internalNote: null, followupReason: null,
     snapshot: snapshotMinta, previousVisits: [], createdAt: ts(now - 86400_000),
   });
-  await db.collection('capacityDays').doc(`u-kovacs_${futDate}`).set({ technicianId: 'u-kovacs', localDate: futDate, bookings: [{ visitId: 'v-minta', start: ts(futStart), end: ts(futEnd), bufferMinutes: 30 }], bookedMinutes: 90 });
   const nextNo = await seedV11Day({ year, now, today, ts, sites, contacts, services });
   await db.collection('counters').doc('workOrders').set({ year, next: nextNo });
   const ev = (workOrderId: string, siteId: string, customerId: string, type: string, message: string, at: number, name = 'Szervező Szilvia', uid = 'u-dispatcher') =>
-    db.collection('events').add({ workOrderId, siteId, customerId, type, message, at: ts(at), actor: { type: 'user', uid, name } });
+    db.collection('events').doc().set({ workOrderId, siteId, customerId, type, message, at: ts(at), actor: { type: 'user', uid, name } });
   await ev('wo-history', 's-pecs', 'c-pelda', 'WORK_ORDER_CREATED', `Munkalap létrehozva: FF-${year}-0001`, pastStart - 7 * 86400_000);
   await ev('wo-history', 's-pecs', 'c-pelda', 'VISIT_COMPLETED', 'Kiszállás befejezve (Tóth Tamás): elvégezve', pastStart + 3600_000, 'Tóth Tamás', 'u-toth');
   await ev('wo-minta', 's-minta', 'c-minta', 'WORK_ORDER_CREATED', `Munkalap létrehozva: FF-${year}-0002`, now - 86400_000);
   await ev('wo-minta', 's-minta', 'c-minta', 'VISIT_SCHEDULED', 'Kiszállás foglalva (demó előzmény), technikus: Kovács Kristóf', now - 86400_000);
 
   if (!opts.quiet) {
-    console.log('Demóadatok betöltve. Belépés (jelszó mindenkinek: Demo1234!):');
+    console.log(opts.logins === false ? 'Demóadatok betöltve, belépési fiókok nélkül.' : 'Demóadatok betöltve. Belépés (jelszó mindenkinek: Demo1234!):');
     for (const s of staff) console.log(`  ${s.displayName.padEnd(18)} ${s.roles.join('+').padEnd(22)} ${s.email}`);
   }
   return { staff, password: PASSWORD, nextWorkOrderNo: nextNo };
@@ -172,7 +159,7 @@ type ServiceRow = { name: string; durationMinutes: number; travelBufferMinutes: 
  * Visszaadja a következő szabad munkalap-sorszámot.
  */
 async function seedV11Day(ctx: {
-  year: number; now: number; today: string; ts: (ms: number) => Timestamp;
+  year: number; now: number; today: string; ts: (ms: number) => Date;
   sites: SiteRow[]; contacts: ContactRow[]; services: Record<string, ServiceRow>;
 }): Promise<number> {
   const { year, now, today, ts, sites, contacts, services } = ctx;
@@ -189,9 +176,8 @@ async function seedV11Day(ctx: {
       contactName: k.name, contactEmail: k.email, contactPhone: k.phone, description,
     };
   };
-  const capacity = new Map<string, { technicianId: string; localDate: string; bookings: { visitId: string; start: Timestamp; end: Timestamp; bufferMinutes: number }[]; bookedMinutes: number }>();
   const ev = (workOrderId: string, st: SiteRow, type: string, message: string, at: number, name = 'Szervező Szilvia', uid = 'u-dispatcher') =>
-    db.collection('events').add({ workOrderId, siteId: st.id, customerId: st.customerId, type, message, at: ts(at), actor: { type: 'user', uid, name } });
+    db.collection('events').doc().set({ workOrderId, siteId: st.id, customerId: st.customerId, type, message, at: ts(at), actor: { type: 'user', uid, name } });
 
   const techName: Record<string, string> = { 'u-kovacs': 'Kovács Kristóf', 'u-szabo': 'Szabó Sándor' };
   // A „mai” kiszállások a valós órához igazodnak, hogy az állapotok hihetők maradjanak:
@@ -239,15 +225,9 @@ async function seedV11Day(ctx: {
       workDone: done ? 'Hiba elhárítva, rendszer próbája rendben.' : null, customerNote: null, internalNote: null, followupReason: null,
       snapshot: snap, previousVisits: [], createdAt: ts(now - 2 * 86400_000),
     });
-    const capKey = `${p.tech}_${p.date}`;
-    const cap = capacity.get(capKey) ?? { technicianId: p.tech, localDate: p.date, bookings: [], bookedMinutes: 0 };
-    cap.bookings.push({ visitId, start: ts(start), end: ts(end), bufferMinutes: snap.travelBufferMinutes });
-    cap.bookedMinutes += snap.durationMinutes;
-    capacity.set(capKey, cap);
     await ev(woId, st, 'WORK_ORDER_CREATED', `Munkalap létrehozva: ${number}`, now - 2 * 86400_000);
     await ev(woId, st, 'VISIT_SCHEDULED', `Kiszállás foglalva (demó), technikus: ${techName[p.tech]}`, now - 2 * 86400_000);
   }
-  for (const [id, cap] of capacity) await db.collection('capacityDays').doc(id).set(cap);
 
   // Gyors elfogadási próba: pécsi 60 perces riasztóhiba a várólistán
   const number = `FF-${year}-${String(no++).padStart(4, '0')}`;

@@ -67,7 +67,7 @@ test('terhelt pult: 36 technikus, ~200 kiszállás – napi/heti megjelenés és
       weekSwitch: { values: week, median: median(week) },
       axisSwitch: { values: axis, median: median(axis) },
     },
-    note: 'Fejlesztői konténer, Firebase emulátor, headless Chrome. A dayLoad a teljes oldalbetöltést (goto) is tartalmazza.',
+    note: 'Fejlesztői konténer, helyi Supabase, headless Chrome. A dayLoad a teljes oldalbetöltést (goto) is tartalmazza.',
   };
   writeFileSync(`${OUT}/perf.json`, JSON.stringify(result, null, 2));
   console.log(JSON.stringify(result));

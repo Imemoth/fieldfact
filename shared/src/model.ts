@@ -1,5 +1,5 @@
 /**
- * Közös domain típusok. Firebase-független: időpontok `Date`-ként (kliens/szerver
+ * Közös domain típusok. adatbázistól független: időpontok `Date`-ként (kliens/szerver
  * adapterek konvertálnak), a foglalási algoritmus epoch ms-sel dolgozik.
  */
 /** viewer = Megtekintő: mindent lát, amit a munkaszervező, de semmit nem módosíthat. */

@@ -3,8 +3,7 @@
  * sikeres átütemezése/lemondása (R-12, A-06 ügyféloldali ága).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { collection, deleteDoc, doc, getDocs, setDoc } from 'firebase/firestore';
-import { EMAIL, adminDb, at, capacityOf, cleanupClients, client, errorCode, newPecsWorkOrder, reseed, sendLinkAndGetToken, workday, type Client } from './helpers';
+import { EMAIL, adminDb, at, capacityOf, cleanupClients, client, errorCode, newPecsWorkOrder, reseed, rows, sendLinkAndGetToken, workday, write, type Client } from './helpers';
 
 let dispatcher: Client;
 let admin: Client;
@@ -68,17 +67,17 @@ describe('Audit-javítások', () => {
     expect((await pub.call<{ state: string }>('publicLinkContext', { token: newToken })).state).toBe('active');
   });
 
-  it('(#2) a szerepkör elvétele a Security Rulesban azonnal hat, a régi ID tokennel is', async () => {
+  it('(#2) a szerepkör elvétele az adatbázisban (RLS) azonnal hat, a régi tokennel is', async () => {
     const kovacs = await client(EMAIL.kovacs);
-    expect((await getDocs(collection(kovacs.db, 'customers'))).size).toBeGreaterThan(0);
+    expect((await rows(kovacs, 'customers')).length).toBeGreaterThan(0);
     await admin.call('updateStaff', { uid: 'u-kovacs', roles: ['technician'] });
-    await expect(getDocs(collection(kovacs.db, 'customers'))).rejects.toMatchObject({ code: 'permission-denied' });
+    expect(await rows(kovacs, 'customers')).toEqual([]);
     await admin.call('updateStaff', { uid: 'u-kovacs', roles: ['dispatcher', 'technician'] });
   });
 
   it('(#7) hivatkozott kompetencia és terület kliensről nem törölhető', async () => {
-    await expect(deleteDoc(doc(admin.db, 'skills', 'fire'))).rejects.toMatchObject({ code: 'permission-denied' });
-    await expect(deleteDoc(doc(admin.db, 'areas', 'pecs'))).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(write(admin.sb.from('skills').delete().eq('id', 'fire'))).rejects.toMatchObject({ code: '42501' });
+    await expect(write(admin.sb.from('areas').delete().eq('id', 'pecs'))).rejects.toMatchObject({ code: '42501' });
   });
 
   it('(#8) a technikusi profil nem szűkíthető úgy, hogy meglévő jövőbeli foglalás szabálytalanná váljon', async () => {
@@ -92,9 +91,13 @@ describe('Audit-javítások', () => {
     await dispatcher.call('saveTechnicianProfile', { ...base, skillIds: [...t.skillIds, 'cctv'] });
   });
 
-  it('(#9) objektum nem rögzíthető hamis ügyfélnévvel', async () => {
-    const site = { customerId: 'c-pelda', customerName: 'HAMIS Kft.', name: 'Teszt objektum', postalCode: '7622', city: 'Pécs', street: 'Teszt u. 1.', accessNotes: '', searchText: 'teszt' };
-    await expect(setDoc(doc(dispatcher.db, 'sites', 's-hamis'), site)).rejects.toMatchObject({ code: 'permission-denied' });
-    await setDoc(doc(dispatcher.db, 'sites', 's-valodi'), { ...site, customerName: 'Példa Üzletlánc Kft.' });
+  it('(#9) az objektum ügyfélneve mindig az ügyféltörzsből jön, a böngésző nem adhatja meg', async () => {
+    const site = { id: 's-teszt', customer_id: 'c-pelda', name: 'Teszt objektum', postal_code: '7622', city: 'Pécs', street: 'Teszt u. 1.', access_notes: '', search_text: 'teszt' };
+    await expect(write(dispatcher.sb.from('sites').insert({ ...site, customer_name: 'HAMIS Kft.' }))).rejects.toMatchObject({ code: '42501' });
+    await write(dispatcher.sb.from('sites').insert(site));
+    expect((await rows(dispatcher, 'sites', { id: 's-teszt' }))[0].customer_name).toBe('Példa Üzletlánc Kft.');
+    // Az ügyfél átnevezése az objektumain is megjelenik
+    await write(dispatcher.sb.from('customers').update({ name: 'Példa Új Név Kft.' }).eq('id', 'c-pelda'));
+    expect((await rows(dispatcher, 'sites', { id: 's-teszt' }))[0].customer_name).toBe('Példa Új Név Kft.');
   });
 });

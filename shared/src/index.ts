@@ -9,4 +9,3 @@ export * from './links';
 export * from './load';
 export * from './minicrm';
 export * from './travel';
-export * from './list-index';

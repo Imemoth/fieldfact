@@ -1,6 +1,6 @@
 /**
- * TERHELÉSI adathalmaz betöltése a HELYI EMULÁTORBA (szintetikus adatok, determinisztikus).
- *   npm run seed:load   – törli az emulátort, betölti a normál demót (seedDemo), majd ráteszi a terhelési adatokat.
+ * TERHELÉSI adathalmaz betöltése a HELYI Supabase adatbázisba (szintetikus adatok, determinisztikus).
+ *   npm run seed:load   – törli a helyi adatokat, betölti a normál demót (seedDemo), majd ráteszi a terhelési adatokat.
  * Minden fiók jelszava: Demo1234!
  *
  * - Rögzített seedű PRNG (mulberry32): ugyanarra a "mai naphoz" ugyanazt az adathalmazt adja.
@@ -8,13 +8,12 @@
  * - A múltbeli / folyamatban lévő kiszállások érvényességét `now = -∞`-nel ellenőrizzük (különben a "múltban van" szabály
  *   elutasítaná őket); az időpontok hétre-azonos elosztása így nem függ a nap pillanatnyi órájától.
  */
-import { Timestamp } from 'firebase-admin/firestore';
-import { USE_EMULATOR, createStaff, db } from './admin-env';
+import type { CollectionName } from '../server/src/lib/schema';
+import { closePool, createStaff, db } from './admin-env';
 import { seedDemo } from './seed-data';
 import { addDays, eachDate, isoWeekday, localDateOf, startOfLocalDay, startOfWeek, zonedMs, minutes } from '../shared/src/time';
 import { normalizeSearch } from '../shared/src/text';
 import {
-  bookedMinutes,
   checkEligibility,
   checkSlot,
   daySlots,
@@ -42,7 +41,7 @@ function mulberry32(a: number) {
 }
 const rand = mulberry32(SEED);
 const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)];
-const ts = (ms: number) => Timestamp.fromMillis(ms);
+const ts = (ms: number) => new Date(ms);
 const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 const AREAS: Record<string, { name: string; postalCodes: string[]; city: string }> = {
@@ -114,7 +113,6 @@ type BookingMap = Map<string, Booking[]>;
 const capKey = (techId: string, date: string) => `${techId}_${date}`;
 
 export async function seedLoad() {
-  if (!USE_EMULATOR) throw new Error('A seed csak emulátorra futtatható.');
   const t0 = Date.now();
   const base = await seedDemo({ quiet: true }); // törlés + normál demó
   const now = Date.now();
@@ -123,17 +121,14 @@ export async function seedLoad() {
   const weekDates = eachDate(monday, addDays(monday, 6));
   const year = new Date(now).getFullYear();
   const todayStart = startOfLocalDay(today);
-  const writer = db.bulkWriter();
-  writer.onWriteError((e) => {
-    if (e.failedAttempts < 5) return true;
-    console.error('Írási hiba:', e.documentRef.path, e.message);
-    return false;
-  });
+  // Az írások gyűjtve, a hívás sorrendjében, egyetlen tranzakcióban mennek ki.
+  const writes: { name: CollectionName; id?: string; data: Record<string, unknown> }[] = [];
+  const write = (name: CollectionName, id: string | undefined, data: Record<string, unknown>) => void writes.push({ name, id, data });
 
   // ---- Területek, szolgáltatások ----
   const areaDocs: SchedArea[] = AREA_IDS.map((id) => ({ id, name: AREAS[id].name, postalCodes: AREAS[id].postalCodes }));
-  for (const a of areaDocs) writer.set(db.collection('areas').doc(a.id), { name: a.name, postalCodes: a.postalCodes });
-  for (const [id, { weight: _w, ...s }] of Object.entries(SERVICES)) writer.set(db.collection('services').doc(id), s);
+  for (const a of areaDocs) write('areas', a.id, { name: a.name, postalCodes: a.postalCodes });
+  for (const [id, { weight: _w, ...s }] of Object.entries(SERVICES)) write('services', id, s);
 
   // ---- Technikusok ----
   const techs: LoadTech[] = [];
@@ -159,7 +154,7 @@ export async function seedLoad() {
   }
 
   // ---- Távollétek (~6 technikus) ----
-  const absenceDocs = new Map<string, { id: string; start: Timestamp; end: Timestamp; reason: string }[]>();
+  const absenceDocs = new Map<string, { id: string; start: Date; end: Date; reason: string }[]>();
   const absenceSpecs: { techIdx: number; dayIdx: number; kind: 'full' | 'full2' | 'partial'; from?: string; to?: string }[] = [
     { techIdx: 2, dayIdx: 1, kind: 'full' },
     { techIdx: 7, dayIdx: 2, kind: 'full2' },
@@ -188,7 +183,7 @@ export async function seedLoad() {
     await Promise.all(techs.slice(i, i + 10).map((t) => createStaff({ uid: t.id, email: t.email, displayName: t.displayName, roles: ['technician'], password: PASSWORD })));
   }
   for (const t of techs) {
-    writer.set(db.collection('technicians').doc(t.id), {
+    write('technicians', t.id, {
       displayName: t.displayName, active: true, isTechnician: true, areaIds: t.areaIds, skillIds: t.skillIds, workingHours: t.workingHours, absences: absenceDocs.get(t.id) ?? [],
     });
   }
@@ -197,11 +192,11 @@ export async function seedLoad() {
   const customers = CUSTOMERS.map((name, i) => ({ id: `lc-${String(i + 1).padStart(2, '0')}`, name, domain: `${slug(name)}.example.test`, tax: `${String(30000000 + i * 137).padStart(8, '0')}-2-${String(2 + (i % 40)).padStart(2, '0')}` }));
   const contacts = customers.map((c) => ({ id: `lk-${c.id.slice(3)}`, customerId: c.id, name: `${pick(LAST)} ${pick(FIRST)}`, email: `kapcsolat@${c.domain}`, phone: `+36 30 555 ${String(1000 + Number(c.id.slice(3)))}`, role: 'Üzemeltetési kapcsolattartó' }));
   for (const c of customers) {
-    writer.set(db.collection('customers').doc(c.id), { name: c.name, taxNumber: c.tax, notes: 'Fiktív terhelési tesztügyfél.', searchText: normalizeSearch(`${c.name} ${c.tax}`) });
+    write('customers', c.id, { name: c.name, taxNumber: c.tax, notes: 'Fiktív terhelési tesztügyfél.', searchText: normalizeSearch(`${c.name} ${c.tax}`) });
   }
   for (const k of contacts) {
     const { id, ...data } = k;
-    writer.set(db.collection('contacts').doc(id), data);
+    write('contacts', id, data);
   }
   interface LoadSite { id: string; customerIdx: number; areaId: string; postalCode: string; name: string; city: string; street: string; address: string; accessNotes: string }
   const sites: LoadSite[] = [];
@@ -222,7 +217,7 @@ export async function seedLoad() {
   }
   for (const s of sites) {
     const c = customers[s.customerIdx];
-    writer.set(db.collection('sites').doc(s.id), {
+    write('sites', s.id, {
       customerId: c.id, customerName: c.name, name: s.name, postalCode: s.postalCode, city: s.city, street: s.street, accessNotes: s.accessNotes,
       searchText: normalizeSearch(`${s.name} ${c.name} ${s.postalCode} ${s.city} ${s.street}`),
     });
@@ -243,7 +238,7 @@ export async function seedLoad() {
   };
   const actor = { type: 'user', uid: 'u-dispatcher', name: 'Szervező Szilvia' };
   const ev = (workOrderId: string, site: LoadSite, visitId: string | null, type: string, message: string, at: number, a = actor) =>
-    writer.create(db.collection('events').doc(), {
+    write('events', undefined, {
       workOrderId, siteId: site.id, customerId: customers[site.customerIdx].id, ...(visitId ? { visitId } : {}), type, message, at: ts(at), actor: a,
     });
 
@@ -308,8 +303,8 @@ export async function seedLoad() {
         accessTechnicianIds: [tech.id], startedTechnicianIds: [], completedAt: null,
       };
     }
-    writer.set(db.collection('workOrders').doc(woId), { ...woBase, ...woState });
-    writer.set(db.collection('visits').doc(vId), {
+    write('workOrders', woId, { ...woBase, ...woState });
+    write('visits', vId, {
       workOrderId: woId, workOrderNumber: number, siteId: site.id, customerId: customer.id, postalCode: site.postalCode,
       technicianId: tech.id, technicianName: tech.displayName, start: ts(start), end: ts(end), travelBufferMinutes: sv.travelBufferMinutes, localDate: date,
       status, outcome: status === 'completed' ? (followup ? 'followup_required' : 'done') : null,
@@ -336,7 +331,7 @@ export async function seedLoad() {
     const number = nextNumber();
     const id = `wo-load-u${i + 1}`;
     const createdAt = todayStart - Math.floor(rand() * 6) * 86400_000 + Math.floor(rand() * 10) * 3600_000;
-    writer.set(db.collection('workOrders').doc(id), {
+    write('workOrders', id, {
       number, status: 'unscheduled', customerId: customers[site.customerIdx].id, siteId: site.id, serviceId, contactId: contacts[site.customerIdx].id, description,
       snapshot: snapshotOf(site, serviceId, description), activeVisitId: null, activeVisitStart: null, activeTechnicianId: null, activeTechnicianName: null,
       accessTechnicianIds: [], startedTechnicianIds: [], visitCount: 0, bookingLinkExpiresAt: null,
@@ -345,24 +340,16 @@ export async function seedLoad() {
     ev(id, site, null, 'WORK_ORDER_CREATED', `Munkalap létrehozva: ${number} – ${SERVICES[serviceId].name}, ${site.name}`, createdAt);
     unscheduled++;
   }
-  writer.set(db.collection('counters').doc('workOrders'), { year, next: woNo });
+  write('counters', 'workOrders', { year, next: woNo });
 
-  // ---- Kapacitásnapok ----
-  for (const [key, list] of bookings) {
-    const i = key.lastIndexOf('_');
-    const sorted = [...list].sort((a, b) => a.start - b.start);
-    writer.set(db.collection('capacityDays').doc(key), {
-      technicianId: key.slice(0, i), localDate: key.slice(i + 1),
-      bookings: sorted.map((b) => ({ visitId: b.visitId, start: ts(b.start), end: ts(b.end), bufferMinutes: b.bufferMinutes })),
-      bookedMinutes: bookedMinutes(sorted),
-    });
-  }
-  await writer.close();
+  await db.runTransaction(async (tx) => {
+    for (const w of writes) tx.set(w.id ? db.collection(w.name).doc(w.id) : db.collection(w.name).doc(), w.data);
+  });
 
-  // ---- Önellenőrzés (visszaolvasás az emulátorból) ----
+  // ---- Önellenőrzés (visszaolvasás az adatbázisból) ----
   const problems = await verify(areaDocs);
 
-  const unschedTotal = (await db.collection('workOrders').where('status', '==', 'unscheduled').count().get()).data().count;
+  const unschedTotal = (await db.collection('workOrders').where('status', '==', 'unscheduled').get()).size;
   console.log('Terhelési adathalmaz betöltve.');
   console.log(`  Technikusok (terhelési):   ${techs.length} (hosszú nevűek: ${Object.keys(LONG_NAMES).length}; többterületűek: ${techs.filter((t) => t.areaIds.length > 1).length}; jelszó: ${PASSWORD})`);
   console.log(`  Területek összesen:        ${AREA_IDS.length} (${AREA_IDS.join(', ')})`);
@@ -371,7 +358,7 @@ export async function seedLoad() {
   console.log(`  Kiszállások összesen:      ${visitNo}  (scheduled ${counts.scheduled}, in_progress ${counts.in_progress}, completed ${counts.completed}; ebből további kiszállás kért: ${counts.followup})`);
   console.log(`  Kiszállás területenként:   ${AREA_IDS.map((a) => `${a} ${perAreaVisits[a] ?? 0}`).join(', ')}`);
   console.log(`  Kiszállás szolgáltatásonként: ${SERVICE_IDS.map((s) => `${s} ${perServiceVisits[s] ?? 0}`).join(', ')}`);
-  console.log(`  Kapacitásnapok:            ${bookings.size}`);
+  console.log(`  Foglalt technikus-napok:   ${bookings.size}`);
   console.log(`  Távollétek:                ${absenceCount} (${absenceDocs.size} technikus)`);
   console.log(`  Ütemezetlen munkalap:      ${unscheduled} új, összesen ${unschedTotal} (a további kiszállást kérők is benne)`);
   console.log(`  Önellenőrzés:              ${problems.length ? `HIBA (${problems.length})` : 'OK'}`);
@@ -380,12 +367,12 @@ export async function seedLoad() {
   if (problems.length) throw new Error('A terhelési adathalmaz önellenőrzése hibát talált.');
 }
 
-/** Visszaolvassa az emulátort: capacityDays == nem törölt kiszállások, puffer-szabály, jogosultság, munkalap-konzisztencia. */
+/** Visszaolvassa az adatbázist: puffer-szabály, jogosultság, munkalap-konzisztencia. */
 async function verify(areas: SchedArea[]): Promise<string[]> {
   const problems: string[] = [];
-  const ms = (v: unknown) => (v as Timestamp).toMillis();
-  const [techSnap, visitSnap, capSnap, woSnap] = await Promise.all([
-    db.collection('technicians').get(), db.collection('visits').get(), db.collection('capacityDays').get(), db.collection('workOrders').get(),
+  const ms = (v: unknown) => new Date(v as string | Date).getTime();
+  const [techSnap, visitSnap, woSnap] = await Promise.all([
+    db.collection('technicians').get(), db.collection('visits').get(), db.collection('workOrders').get(),
   ]);
   const techById = new Map<string, SchedTechnician>();
   for (const d of techSnap.docs) {
@@ -397,11 +384,11 @@ async function verify(areas: SchedArea[]): Promise<string[]> {
   }
   const woById = new Map(woSnap.docs.map((d) => [d.id, d.data()]));
   const live = visitSnap.docs.filter((d) => d.data().status !== 'cancelled');
-  const expected = new Map<string, string[]>();
+  const days = new Map<string, typeof live>();
   for (const d of live) {
     const v = d.data();
     const k = capKey(v.technicianId, v.localDate);
-    expected.set(k, [...(expected.get(k) ?? []), d.id]);
+    days.set(k, [...(days.get(k) ?? []), d]);
     const tech = techById.get(v.technicianId);
     const wo = woById.get(v.workOrderId);
     if (!tech) { problems.push(`${d.id}: ismeretlen technikus`); continue; }
@@ -411,25 +398,15 @@ async function verify(areas: SchedArea[]): Promise<string[]> {
     if (v.status === 'in_progress' && ms(v.start) > Date.now()) problems.push(`${d.id}: in_progress, de a kezdés a jövőben van`);
     if (v.status === 'completed' && !v.workDone) problems.push(`${d.id}: completed workDone nélkül`);
   }
-  const caps = new Map(capSnap.docs.map((d) => [d.id, d.data()]));
-  for (const [k, ids] of expected) {
-    const c = caps.get(k);
-    if (!c) { problems.push(`${k}: hiányzó capacityDays`); continue; }
-    const have = (c.bookings as { visitId: string }[]).map((b) => b.visitId).sort();
-    if (have.join() !== [...ids].sort().join()) problems.push(`${k}: a foglalások nem egyeznek a kiszállásokkal`);
-  }
-  for (const [k, c] of caps) {
-    if (!expected.has(k)) { problems.push(`${k}: árva capacityDays`); continue; }
-    const bks: Booking[] = (c.bookings as Record<string, unknown>[]).map((b) => ({ visitId: String(b.visitId), start: ms(b.start), end: ms(b.end), bufferMinutes: Number(b.bufferMinutes) }));
-    if (c.bookedMinutes !== bookedMinutes(bks)) problems.push(`${k}: bookedMinutes eltér`);
-    const tech = techById.get(c.technicianId);
-    if (!tech) continue;
-    for (const b of bks) {
-      const v = visitSnap.docs.find((d) => d.id === b.visitId)?.data();
-      if (!v) { problems.push(`${k}: ${b.visitId} kiszállás nem létezik`); continue; }
-      const job: JobSpec = { postalCode: v.postalCode, durationMinutes: Math.round((b.end - b.start) / 60_000), travelBufferMinutes: b.bufferMinutes, requiredSkillIds: [] };
-      const r = checkSlot(tech, job, b.start, bks, { now: Number.NEGATIVE_INFINITY, excludeVisitId: b.visitId });
-      if (!r.ok) problems.push(`${k}: ${b.visitId} érvénytelen (${r.code})`);
+  for (const [k, list] of days) {
+    const bks: Booking[] = list.map((d) => ({ visitId: d.id, start: ms(d.data().start), end: ms(d.data().end), bufferMinutes: d.data().travelBufferMinutes }));
+    for (const d of list) {
+      const v = d.data();
+      const tech = techById.get(v.technicianId);
+      if (!tech) continue;
+      const job: JobSpec = { postalCode: v.postalCode, durationMinutes: Math.round((ms(v.end) - ms(v.start)) / 60_000), travelBufferMinutes: v.travelBufferMinutes, requiredSkillIds: [] };
+      const r = checkSlot(tech, job, ms(v.start), bks, { now: Number.NEGATIVE_INFINITY, excludeVisitId: d.id });
+      if (!r.ok) problems.push(`${k}: ${d.id} érvénytelen (${r.code})`);
     }
   }
   return problems;
@@ -437,5 +414,5 @@ async function verify(areas: SchedArea[]): Promise<string[]> {
 
 if (process.argv[1] && /seed-load\.[tj]s$/.test(process.argv[1])) {
   await seedLoad();
-  process.exit(0);
+  await closePool();
 }

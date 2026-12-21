@@ -12,12 +12,12 @@ module.exports = tseslint.config(
       '@angular-eslint/component-selector': ['error', { type: 'element', prefix: ['ff', 'app'], style: 'kebab-case' }],
       '@angular-eslint/directive-selector': ['error', { type: 'attribute', prefix: 'ff', style: 'camelCase' }],
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
-      // Architektúra-szabály: a Firebase SDK csak az adapterrétegben használható (docs/ARCHITECTURE.md)
-      'no-restricted-imports': ['error', { patterns: [{ regex: '^(@?firebase)(/.*)?$|/data/firebase/(?!providers$)', message: 'Firebase SDK és adapter csak a src/app/data/firebase rétegben (és a providers kompozíciós gyökéren át) használható.' }] }],
+      // Architektúra-szabály: a Supabase SDK csak az adapterrétegben használható (docs/ARCHITECTURE.md)
+      'no-restricted-imports': ['error', { patterns: [{ regex: '^@supabase/|/data/supabase/(?!providers$)', message: 'Supabase SDK és adapter csak a src/app/data/supabase rétegben (és a providers kompozíciós gyökéren át) használható.' }] }],
     },
   },
   {
-    files: ['src/app/data/firebase/**/*.ts'],
+    files: ['src/app/data/supabase/**/*.ts'],
     rules: { 'no-restricted-imports': 'off' },
   },
   {

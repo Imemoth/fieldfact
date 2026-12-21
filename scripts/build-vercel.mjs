@@ -1,0 +1,70 @@
+/**
+ * Vercel-kiadás összeállítása (vercel.json buildCommand) a Build Output API v3 szerint:
+ *   .vercel/output/static                felület az éles beállításokkal
+ *   .vercel/output/functions/api.func    egyetlen Node-függvény az /api/* és a /minicrm/webhook címekhez
+ */
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const out = `${root}.vercel/output`;
+const fn = `${out}/functions/api.func`;
+const npm = (args, cwd) => execFileSync('npm', args, { cwd, stdio: 'inherit' });
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(fn, { recursive: true });
+
+// ---- Felület
+npm(['run', 'build', '--', '--configuration', 'production,live', '--output-path', 'dist/live'], `${root}web`);
+cpSync(`${root}web/dist/live/browser`, `${out}/static`, { recursive: true });
+
+// ---- Függvény: a saját kód egy fájlban, a csomagok változatlanul mellette (a pdfmake a betűit fájlból olvassa)
+await build({
+  entryPoints: [`${root}server/src/http/node.ts`],
+  outfile: `${fn}/index.js`,
+  bundle: true,
+  platform: 'node',
+  target: 'node22',
+  format: 'esm',
+  packages: 'external',
+  sourcemap: 'inline',
+  sourcesContent: false,
+});
+const { name, version, dependencies } = JSON.parse(readFileSync(`${root}server/package.json`, 'utf8'));
+writeFileSync(`${fn}/package.json`, JSON.stringify({ name, version, private: true, type: 'module', dependencies }));
+cpSync(`${root}server/package-lock.json`, `${fn}/package-lock.json`);
+npm(['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], fn);
+
+writeFileSync(
+  `${fn}/.vc-config.json`,
+  JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.js', launcherType: 'Nodejs', shouldAddHelpers: false, supportsResponseStreaming: true, maxDuration: 300, regions: ['dub1'] }, null, 2),
+);
+
+// ---- Útvonalak
+const security = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  // A jelszóbeállító link tokenje a címben van: más oldalnak nem adjuk tovább.
+  'Referrer-Policy': 'strict-origin',
+};
+writeFileSync(
+  `${out}/config.json`,
+  JSON.stringify(
+    {
+      version: 3,
+      routes: [
+        { src: '/(.*)', headers: security, continue: true },
+        { src: '^/(?:api/.*|minicrm/webhook)$', dest: '/api' },
+        { src: '^/[^/]+-[A-Z0-9]{8}\\.(?:js|css)$', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true },
+        { handle: 'filesystem' },
+        { src: '^/.*\\.(?:js|css|woff2?|map|png|svg|ico)$', status: 404 },
+        { src: '/.*', dest: '/index.html' },
+      ],
+    },
+    null,
+    2,
+  ),
+);
+console.log('Vercel-kiadás kész: .vercel/output');

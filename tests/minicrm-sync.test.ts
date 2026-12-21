@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { demoState, startFakeMiniCrm, type FakeState } from '../scripts/fake-minicrm';
 import { workOrderDocId } from '../shared/src/minicrm';
 import { zonedMs } from '../shared/src/time';
-import { EMAIL, adminDb, capacityOf, cleanupClients, client, errorCode, reseed, workday, type Client } from './helpers';
+import { BASE_URL, EMAIL, adminDb, capacityOf, cleanupClients, client, errorCode, reseed, workday, type Client } from './helpers';
 
 let admin: Client;
 let dispatcher: Client;
@@ -13,7 +13,7 @@ let toth: Client;
 let server: Server;
 let state: FakeState;
 const day = workday(3);
-const WEBHOOK = 'http://127.0.0.1:5001/demo-fieldfact/europe-central2/minicrmWebhook';
+const WEBHOOK = `${BASE_URL}/minicrm/webhook`;
 const wo = async (p: string, t: string) => (await adminDb.collection('workOrders').doc(workOrderDocId(p, t)).get()).data();
 type Summary = { created: number; updated: number; unchanged: number; cancelled: number; locked: number; warnings: string[]; errors: string[]; runId: string };
 const sync = (c: Client = dispatcher, data: Record<string, unknown> = {}) => c.call<Summary>('runMinicrmSync', data);
@@ -52,10 +52,10 @@ describe('MiniCRM szinkron', () => {
     const a = (await wo('900001', '7000001'))!;
     expect(a.status).toBe('scheduled');
     expect(a.activeTechnicianId).toBe('u-kovacs');
-    expect(a.activeVisitStart.toMillis()).toBe(zonedMs(day, '08:00'));
+    expect(a.activeVisitStart.getTime()).toBe(zonedMs(day, '08:00'));
     expect(a.external).toMatchObject({ source: 'minicrm', projectId: '900001', todoId: '7000001', todoType: 'Javítás' });
     const v = (await adminDb.collection('visits').doc(a.activeVisitId).get()).data()!;
-    expect(v.end.toMillis() - v.start.toMillis()).toBe(120 * 60_000);
+    expect(v.end.getTime() - v.start.getTime()).toBe(120 * 60_000);
     expect((await capacityOf('u-kovacs', day)).map((b) => b.visitId)).toContain(a.activeVisitId);
     // párosítatlan felhasználó + csak határnap → ütemezésre vár, figyelmeztetéssel
     const b = (await wo('900002', '7000002'))!;
@@ -95,7 +95,7 @@ describe('MiniCRM szinkron', () => {
     const s = await sync();
     expect(s.updated).toBe(1);
     const a = (await wo('900001', '7000001'))!;
-    expect(a.activeVisitStart.toMillis()).toBe(zonedMs(day, '11:00'));
+    expect(a.activeVisitStart.getTime()).toBe(zonedMs(day, '11:00'));
     expect((await capacityOf('u-kovacs', day)).find((b) => b.visitId === a.activeVisitId)!.start).toBe(zonedMs(day, '11:00'));
   });
 
@@ -106,7 +106,7 @@ describe('MiniCRM szinkron', () => {
     const b = (await wo('900002', '7000002'))!;
     expect(b).toMatchObject({ status: 'scheduled', activeTechnicianId: 'u-toth' });
     const v = (await adminDb.collection('visits').doc(b.activeVisitId).get()).data()!;
-    expect(v.end.toMillis() - v.start.toMillis()).toBe(180 * 60_000);
+    expect(v.end.getTime() - v.start.getTime()).toBe(180 * 60_000);
   });
 
   it('a technikus látja és elvégezheti; lezáráskor nem megy ügyféllevél; a szinkron utána nem írja felül', async () => {

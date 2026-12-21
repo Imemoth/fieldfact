@@ -1,5 +1,7 @@
 # FieldFact – Adatmodell (saját tervezés) [T]
 
+> **Vercel + Supabase ág:** ez a leírás az eredeti, Firebase-alapú változatról szól. Az üzleti szabályok változatlanok, a technikai felépítést lásd: [VERCEL-SUPABASE.md](VERCEL-SUPABASE.md).
+
 A megbízás üzleti fogalmakat ad, a modell saját tervezés. Elv: **normalizált törzsadatok**, a gyakori olvasásokhoz **denormalizált pillanatképek** (pl. a kiszállás tartalmazza a cím és a kapcsolattartó adatait, hogy a technikusnak ne kelljen ügyféladatot olvasnia), és **szerveroldali, tranzakciós írás** minden üzleti állapotváltásnál.
 
 Minden időpont UTC `Timestamp`-ként tárolódik; a napi kapacitás kulcsa a Europe/Budapest szerinti helyi dátum (`yyyy-MM-dd`). A munkaidő helyi „HH:mm” értékekkel tárolódik.

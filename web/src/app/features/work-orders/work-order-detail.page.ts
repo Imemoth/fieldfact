@@ -222,7 +222,7 @@ import { minicrmContactUrl } from '../../core/minicrm-links';
   `,
 })
 export class WorkOrderDetailPage {
-  /** Ügyféllinkes foglalás (éles, MiniCRM-mel összekötött üzemben kikapcsolva – docs/NETLIFY.md). */
+  /** Ügyféllinkes foglalás (éles, MiniCRM-mel összekötött üzemben kikapcsolva – docs/VERCEL-SUPABASE.md). */
   protected readonly customerLinks = environment.features.customerLinks;
   protected readonly minicrmUrl = environment.minicrmUrl;
   protected readonly contactUrl = (customerId: string) => minicrmContactUrl(environment.minicrmUrl, customerId);

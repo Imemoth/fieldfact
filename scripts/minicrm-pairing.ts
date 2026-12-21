@@ -7,7 +7,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { suggestPairing, type PairingRow } from '../shared/src/minicrm';
-import { db } from './admin-env';
+import { closePool, db } from './admin-env';
 
 const [file, ...flags] = process.argv.slice(2);
 if (!file) {
@@ -44,4 +44,4 @@ for (const s of suggestPairing(rows, list)) {
   console.log(`#${s.row.minicrmUserId}\t${s.row.name}\t→ ${label}${note ? `\t[${note}]` : ''}`);
 }
 console.log(apply ? `\n${applied} párosítás beírva.` : '\nCsak javaslat (beíráshoz: --apply).');
-process.exit(0);
+await closePool();

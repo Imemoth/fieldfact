@@ -77,7 +77,7 @@ async function scheduleViaSuggestion(page: Page, opts: { pickSecond?: boolean; s
 async function scheduledVisitId(woId: string): Promise<string> {
   for (let i = 0; i < 20; i++) {
     const snap = await db.collection('visits').where('workOrderId', '==', woId).where('status', '==', 'scheduled').get();
-    if (!snap.empty) return snap.docs[0].id;
+    if (snap.size) return snap.docs[0].id;
     await new Promise((r) => setTimeout(r, 250));
   }
   throw new Error('Nincs ütemezett kiszállás: ' + woId);

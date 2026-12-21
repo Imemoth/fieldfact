@@ -73,8 +73,8 @@ export class LoginPage {
     try {
       const { email, password } = this.form.getRawValue();
       await this.session.signIn(email.trim(), password);
-      // várunk, amíg a szerepköröket tartalmazó token betöltődik
-      for (let i = 0; i < 50 && !this.session.user(); i++) await new Promise((r) => setTimeout(r, 50));
+      // várunk, amíg a munkatárs szerepkörei betöltődnek
+      for (let i = 0; i < 200 && !this.session.user(); i++) await new Promise((r) => setTimeout(r, 50));
       const back = this.route.snapshot.queryParamMap.get('vissza');
       await this.router.navigateByUrl(back && back.startsWith('/') ? back : this.session.homeRoute());
     } catch (e) {

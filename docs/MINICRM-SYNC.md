@@ -1,5 +1,7 @@
 # MiniCRM Munkalap → FieldFact szinkron
 
+> **Vercel + Supabase ág:** ez a leírás az eredeti, Firebase-alapú változatról szól. Az üzleti szabályok változatlanok, a technikai felépítést lásd: [VERCEL-SUPABASE.md](VERCEL-SUPABASE.md).
+
 Állapot: első kör, csak helyi emulátoron kipróbálva. Irány: **csak MiniCRM → FieldFact**. A visszaírás későbbi kör.
 
 ## 1. Hatókör (jóváhagyva)
@@ -78,10 +80,7 @@ Helyben a `functions/.env.demo-fieldfact` a hamis MiniCRM szerverre mutat (`npm 
 
 ## 9. Élesítés előtt (külön engedéllyel)
 
-> **Kártya nélküli éles üzem (Firebase Spark + Netlify): lásd `docs/NETLIFY.md`.** Ott a szinkron Make-webhookkal,
-> napi háttér-egyeztetéssel és helyi kezdeti betöltéssel fut; az alábbi lista a Firebase Functions (Blaze) változat.
-
-1. MiniCRM API-kulcs és rendszerazonosító Secret Managerbe; Functions telepítés.
+1. `MINICRM_SYSTEM_ID` és `MINICRM_API_KEY` a Vercel környezeti változói közé ([VERCEL-SUPABASE.md](VERCEL-SUPABASE.md) 5. fejezet).
 2. Párosítás betöltése a javaslatlistából, ellenőrzés.
 3. Egy kézi teljes futás, a napló átnézése; utána `MINICRM_SYNC_ENABLED=true`.
 4. Opcionális: a meglévő Make.com forgatókönyvbe egy HTTP modul, amely a webhookot hívja (a forgatókönyv módosítása

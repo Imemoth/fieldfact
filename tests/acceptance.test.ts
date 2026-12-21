@@ -1,12 +1,11 @@
 /**
  * Elfogadási próbák A-02…A-08 szerveroldali része (docs/DELIVERY.md 2. fejezet),
- * a futó emulátorok (Auth, Firestore, Functions) ellen, valódi kliens SDK-val.
+ * a helyi Supabase és a FieldFact szerver ellen, a felülettel azonos úton.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 import pdfParse from 'pdf-parse/lib/pdf-parse.js';
-import { EMAIL, adminDb, at, capacityOf, cleanupClients, client, errorCode, latestTokenFor, newPecsWorkOrder, reseed, sendLinkAndGetToken, workday, type Client } from './helpers';
+import { EMAIL, adminDb, at, capacityOf, cleanupClients, client, errorCode, latestTokenFor, newPecsWorkOrder, reseed, rows, sees, sendLinkAndGetToken, workday, type Client } from './helpers';
 
 let dispatcher: Client;
 let toth: Client;
@@ -26,16 +25,16 @@ describe('A-02 Több szerepkör és idegen munkalap', () => {
     const kovacs = await client(EMAIL.kovacs);
     const wo = await kovacs.call<{ id: string }>('createWorkOrder', { siteId: 's-minta', serviceId: 'hvac-service', contactId: 'k-varga' });
     expect(wo.id).toBeTruthy();
-    const own = await getDocs(query(collection(kovacs.db, 'visits'), where('technicianId', '==', kovacs.uid)));
-    expect(own.docs.map((d) => d.id)).toContain('v-minta');
+    const own = await rows(kovacs, 'visits', { technician_id: kovacs.uid! });
+    expect(own.map((d) => d.id)).toContain('v-minta');
   });
 
   it('csak technikus fiók idegen munkalapot / kiszállást / PDF-et közvetlen eléréssel sem ér el', async () => {
-    expect(await errorCode(getDoc(doc(toth.db, 'workOrders', 'wo-minta')))).toBe('permission-denied');
-    expect(await errorCode(getDoc(doc(toth.db, 'visits', 'v-minta')))).toBe('permission-denied');
-    expect(await errorCode(getDocs(collection(toth.db, 'workOrders')))).toBe('permission-denied');
-    expect(await errorCode(getDocs(collection(toth.db, 'customers')))).toBe('permission-denied');
-    expect(await errorCode(getDoc(doc(toth.db, 'sites', 's-minta')))).toBe('permission-denied');
+    expect(await sees(toth, 'work_orders', 'wo-minta')).toBe(false);
+    expect(await sees(toth, 'visits', 'v-minta')).toBe(false);
+    expect((await rows(toth, 'work_orders')).every((w) => (w.access_technician_ids as string[]).includes('u-toth'))).toBe(true);
+    expect((await rows(toth, 'visits')).every((v) => v.technician_id === 'u-toth')).toBe(true);
+    for (const t of ['customers', 'sites', 'contacts', 'events']) expect(await rows(toth, t)).toEqual([]);
     expect(await errorCode(toth.call('getWorkOrderPdf', { workOrderId: 'wo-minta', variant: 'internal' }))).toBe('PERMISSION_DENIED');
     expect(await errorCode(toth.call('startVisit', { visitId: 'v-minta' }))).toBe('PERMISSION_DENIED');
     expect(await errorCode(toth.call('createWorkOrder', { siteId: 's-pecs', serviceId: 'fire-maintenance', contactId: 'k-kiss' }))).toBe('PERMISSION_DENIED');
@@ -43,14 +42,15 @@ describe('A-02 Több szerepkör és idegen munkalap', () => {
   });
 
   it('a saját (korábban elvégzett) munkalapját olvashatja', async () => {
-    const own = await getDoc(doc(toth.db, 'workOrders', 'wo-history'));
-    expect(own.data()?.number).toMatch(/^FF-/);
+    const [own] = await rows(toth, 'work_orders', { id: 'wo-history' });
+    expect(own.number).toMatch(/^FF-/);
   });
 
-  it('szerveroldali kollekciók kliensről nem olvashatók', async () => {
-    for (const c of ['mail', 'capacityDays', 'bookingLinks', 'counters']) {
-      expect(await errorCode(getDocs(collection(dispatcher.db, c)))).toBe('permission-denied');
+  it('szerveroldali táblák a böngészőből nem olvashatók; belépés nélkül semmi sem', async () => {
+    for (const t of ['mail', 'booking_links', 'setup_tokens', 'signup_allowlist', 'account_tickets', 'counters', 'sync_state', 'travel_cache', 'minicrm_deleted']) {
+      expect(await errorCode(rows(dispatcher, t)), t).toBe('42501');
     }
+    for (const t of ['users', 'technicians', 'work_orders', 'visits', 'customers', 'services']) expect(await errorCode(rows(pub, t)), t).toBe('42501');
   });
 });
 
@@ -154,14 +154,14 @@ describe('A-06 Átütemezés és lemondás', () => {
     // Hibás átütemezés (ütközik b-vel) → a eredeti időpontja változatlan
     expect(await errorCode(dispatcher.call('scheduleVisit', { workOrderId: a.id, technicianId: 'u-toth', start: at(d, '12:30') }))).toBe('CONFLICT');
     const va = (await adminDb.collection('visits').doc(ra.visitId).get()).data()!;
-    expect(va.start.toMillis()).toBe(at(d, '09:00'));
+    expect(va.start.getTime()).toBe(at(d, '09:00'));
     expect(va.status).toBe('scheduled');
     expect((await capacityOf('u-toth', d)).map((x) => x.start).sort()).toEqual([at(d, '09:00'), at(d, '12:00')].sort());
 
     // Ügyféllinkes hibás átütemezés → szintén megmarad
     const tokenA = await latestTokenFor(a.id);
     expect(await errorCode(pub.call('publicLinkBook', { token: tokenA, start: at(d, '12:00') }))).toBe('SLOT_TAKEN');
-    expect((await adminDb.collection('visits').doc(ra.visitId).get()).data()!.start.toMillis()).toBe(at(d, '09:00'));
+    expect((await adminDb.collection('visits').doc(ra.visitId).get()).data()!.start.getTime()).toBe(at(d, '09:00'));
 
     // Sikeres átütemezés → a 09:00 felszabadul, egy új munka lefoglalhatja
     await dispatcher.call('scheduleVisit', { workOrderId: a.id, technicianId: 'u-toth', start: at(d, '14:00') });
@@ -184,10 +184,10 @@ describe('A-06 Átütemezés és lemondás', () => {
     const d = workday(8);
     const w = await newPecsWorkOrder(dispatcher);
     await dispatcher.call('scheduleVisit', { workOrderId: w.id, technicianId: 'u-toth', start: at(d, '09:00') });
-    expect((await getDoc(doc(toth.db, 'workOrders', w.id))).exists()).toBe(true);
+    expect(await sees(toth, 'work_orders', w.id)).toBe(true);
     await dispatcher.call('scheduleVisit', { workOrderId: w.id, technicianId: 'u-kovacs', start: at(d, '10:00') });
-    expect(await errorCode(getDoc(doc(toth.db, 'workOrders', w.id)))).toBe('permission-denied');
-    expect((await getDoc(doc(kovacs.db, 'workOrders', w.id))).exists()).toBe(true);
+    expect(await sees(toth, 'work_orders', w.id)).toBe(false);
+    expect(await sees(kovacs, 'work_orders', w.id)).toBe(true);
     await adminDb.collection('technicians').doc('u-kovacs').update({ areaIds: ['budapest'] });
   });
 });
@@ -207,9 +207,9 @@ describe('A-07 Ügyféllink', () => {
     await pub.call('publicLinkBook', { token, start: s });
     const again = await pub.call<{ start: number }>('publicLinkBook', { token, start: s });
     expect(again.start).toBe(s);
-    expect((await adminDb.collection('workOrders').doc(w.id).get()).data()!.activeVisitStart.toMillis()).toBe(s);
+    expect((await adminDb.collection('workOrders').doc(w.id).get()).data()!.activeVisitStart.getTime()).toBe(s);
     // A link lejárata a foglalás kezdéséig meghosszabbodott
-    expect((await adminDb.collection('workOrders').doc(w.id).get()).data()!.bookingLinkExpiresAt.toMillis()).toBeGreaterThanOrEqual(s);
+    expect((await adminDb.collection('workOrders').doc(w.id).get()).data()!.bookingLinkExpiresAt.getTime()).toBeGreaterThanOrEqual(s);
     // Hamis token
     expect(await errorCode(pub.call('publicLinkContext', { token: 'nincs-ilyen-token-aaaaaaaaaaaaaaaaaaaaaaaaa' }))).toBe('LINK_NOT_FOUND');
   });
@@ -260,8 +260,7 @@ describe('A-08 Lezárás, PDF, értesítés, előzmények', () => {
     expect(wo.activeTechnicianId).toBe('u-toth');
 
     // Technikus: saját feladatai között látja
-    const mine = await getDocs(query(collection(toth.db, 'visits'), where('technicianId', '==', toth.uid)));
-    expect(mine.docs.map((x) => x.id)).toContain(wo.activeVisitId);
+    expect(await sees(toth, 'visits', wo.activeVisitId)).toBe(true);
 
     expect(await errorCode(toth.call('completeVisit', { visitId: wo.activeVisitId, workDone: 'x', outcome: 'done' }))).toBe('INVALID_STATE');
     await toth.call('startVisit', { visitId: wo.activeVisitId });
@@ -298,9 +297,9 @@ describe('A-08 Lezárás, PDF, értesítés, előzmények', () => {
     expect(techPdf.filename).toBe(`munkalap-${w.number}.pdf`);
 
     // Előzmények (objektum szerint) és napló
-    const siteHistory = await getDocs(query(collection(dispatcher.db, 'visits'), where('siteId', '==', 's-pecs')));
-    expect(siteHistory.docs.some((v) => v.data().workOrderId === w.id && v.data().status === 'completed')).toBe(true);
-    const events = (await getDocs(query(collection(dispatcher.db, 'events'), where('workOrderId', '==', w.id)))).docs.map((e) => e.data());
+    const siteHistory = await rows(dispatcher, 'visits', { site_id: 's-pecs' });
+    expect(siteHistory.some((v) => v.work_order_id === w.id && v.status === 'completed')).toBe(true);
+    const events = (await rows(dispatcher, 'events', { work_order_id: w.id })) as { type: string; actor: { type: string; name: string } }[];
     const types = events.map((e) => e.type);
     for (const t of ['WORK_ORDER_CREATED', 'BOOKING_LINK_SENT', 'VISIT_SCHEDULED', 'VISIT_STARTED', 'VISIT_COMPLETED', 'WORK_ORDER_COMPLETED', 'DOCUMENT_SENT']) {
       expect(types).toContain(t);

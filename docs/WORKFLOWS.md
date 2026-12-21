@@ -1,5 +1,7 @@
 # FieldFact – Folyamatok, állapotok, jogosultságok és foglalási szabályok
 
+> **Vercel + Supabase ág:** ez a leírás az eredeti, Firebase-alapú változatról szól. Az üzleti szabályok változatlanok, a technikai felépítést lásd: [VERCEL-SUPABASE.md](VERCEL-SUPABASE.md).
+
 [M] = megrendelői követelmény, [T] = saját tervezési döntés. Minden [T] döntés indoklása a `DECISIONS.md`-ben.
 
 ## 1. Fő folyamat – a pécsi bemutató története

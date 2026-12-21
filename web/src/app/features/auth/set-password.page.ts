@@ -23,7 +23,7 @@ const same = (g: AbstractControl): ValidationErrors | null => (g.get('password')
           @if (done()) {
             <div class="alert alert-success" role="status">A jelszó beállítva ({{ done() }}). Most már beléphetsz.</div>
             <a routerLink="/belepes" class="btn btn-mint w-100 ff-touch">Tovább a belépéshez</a>
-          } @else if (!oobCode) {
+          } @else if (!token) {
             <div class="alert alert-danger" role="alert">A link hiányos. Kérj új meghívót az adminisztrátortól.</div>
           } @else {
             @if (error()) { <div class="alert alert-danger py-2" role="alert">{{ error() }}</div> }
@@ -48,7 +48,7 @@ const same = (g: AbstractControl): ValidationErrors | null => (g.get('password')
 })
 export class SetPasswordPage {
   private readonly auth = inject(AuthPort);
-  protected readonly oobCode = inject(ActivatedRoute).snapshot.queryParamMap.get('oobCode');
+  protected readonly token = inject(ActivatedRoute).snapshot.queryParamMap.get('token');
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly done = signal<string | null>(null);
@@ -59,11 +59,11 @@ export class SetPasswordPage {
 
   async submit() {
     this.form.markAllAsTouched();
-    if (this.form.invalid || !this.oobCode) return;
+    if (this.form.invalid || !this.token) return;
     this.busy.set(true);
     this.error.set(null);
     try {
-      this.done.set(await this.auth.confirmPasswordSetup(this.oobCode, this.form.getRawValue().password));
+      this.done.set(await this.auth.confirmPasswordSetup(this.token, this.form.getRawValue().password));
     } catch (e) {
       this.error.set(errorText(e));
     } finally {

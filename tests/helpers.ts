@@ -1,16 +1,11 @@
-import { deleteApp, initializeApp, type FirebaseApp } from 'firebase/app';
-import { connectAuthEmulator, getAuth, signInWithEmailAndPassword } from 'firebase/auth';
-import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore';
-import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
-import { db as adminDb } from '../scripts/admin-env';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { LOCAL_PUBLISHABLE_KEY, LOCAL_SUPABASE_URL, db as adminDb } from '../scripts/admin-env';
 import { seedDemo } from '../scripts/seed-data';
 import { addDays, isoWeekday, localDateOf, zonedMs } from '../shared/src/time';
 
 export { adminDb };
-const PROJECT = 'demo-fieldfact';
-const REGION = 'europe-central2';
-const apps: FirebaseApp[] = [];
-let n = 0;
+export const BASE_URL = 'http://127.0.0.1:5000';
+const clients: SupabaseClient[] = [];
 
 export const EMAIL = {
   admin: 'admin@fieldfact-demo.example.test',
@@ -23,30 +18,47 @@ export const EMAIL = {
 
 export interface Client {
   uid: string | null;
-  db: Firestore;
+  sb: SupabaseClient;
   call: <R = unknown>(name: string, data?: unknown) => Promise<R>;
 }
 
-export async function client(email?: string): Promise<Client> {
-  const app = initializeApp({ projectId: PROJECT, apiKey: 'demo-key', authDomain: 'localhost' }, `t${n++}`);
-  apps.push(app);
-  const auth = getAuth(app);
-  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-  const db = getFirestore(app);
-  connectFirestoreEmulator(db, '127.0.0.1', 8080);
-  const fns = getFunctions(app, REGION);
-  connectFunctionsEmulator(fns, '127.0.0.1', 5001);
+/** A felülettel azonos út: Supabase belépés, olvasás a Data API-n, művelet a FieldFact /api végpontján. */
+export async function client(email?: string, password = 'Demo1234!'): Promise<Client> {
+  const sb = createClient(LOCAL_SUPABASE_URL, LOCAL_PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  clients.push(sb);
+  let token: string | undefined;
   let uid: string | null = null;
-  if (email) uid = (await signInWithEmailAndPassword(auth, email, 'Demo1234!')).user.uid;
-  return {
-    uid,
-    db,
-    call: async <R>(name: string, data?: unknown) => (await httpsCallable(fns, name)(data ?? {})).data as R,
-  };
+  if (email) {
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    token = data.session.access_token;
+    uid = String((await adminDb.collection('users').where('authUserId', '==', data.user.id).get()).docs[0]?.id);
+  }
+  return { uid, sb, call: (name, data) => callApi(name, data, token) };
+}
+
+export async function callApi<R>(name: string, data?: unknown, token?: string): Promise<R> {
+  const res = await fetch(`${BASE_URL}/api/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ data: data ?? {} }) });
+  const body = (await res.json()) as { result: R; error?: { message: string } };
+  if (body.error) throw Object.assign(new Error(body.error.message), body.error);
+  return body.result;
+}
+
+/** Sorok olvasása a Data API-n; a nem látható sorok (RLS) egyszerűen hiányoznak, jog nélküli tábla 42501 hibát ad. */
+export async function rows(c: Client, table: string, match: Record<string, string> = {}): Promise<Record<string, unknown>[]> {
+  const { data, error } = await c.sb.from(table).select('*').match(match);
+  if (error) throw error;
+  return data;
+}
+export const sees = async (c: Client, table: string, id: string) => (await rows(c, table, { id })).length === 1;
+/** Közvetlen írás a Data API-n; hibánál (pl. 42501 = nincs jog) kivétel. */
+export async function write(p: PromiseLike<{ error: unknown }>): Promise<void> {
+  const { error } = await p;
+  if (error) throw error;
 }
 
 export async function cleanupClients() {
-  await Promise.all(apps.splice(0).map((a) => deleteApp(a)));
+  await Promise.all(clients.splice(0).map((c) => c.removeAllChannels()));
 }
 
 export async function reseed() {
@@ -88,7 +100,7 @@ export async function sendLinkAndGetToken(dispatcher: Client, workOrderId: strin
 }
 export async function latestTokenFor(workOrderId: string): Promise<string> {
   const snap = await adminDb.collection('mail').where('workOrderId', '==', workOrderId).get();
-  const docs = snap.docs.map((d) => d.data()).sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+  const docs = snap.docs.map((d) => d.data()).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   for (const m of docs) {
     const match = /\/foglalas\/([A-Za-z0-9_-]+)/.exec(m.text);
     if (match) return match[1];
@@ -96,7 +108,8 @@ export async function latestTokenFor(workOrderId: string): Promise<string> {
   throw new Error('Nincs link a levelekben');
 }
 
+/** A technikus aznapi foglalásai: a nem lemondott kiszállások. */
 export async function capacityOf(techId: string, date: string) {
-  const d = await adminDb.collection('capacityDays').doc(`${techId}_${date}`).get();
-  return ((d.data()?.bookings ?? []) as { visitId: string; start: { toMillis(): number } }[]).map((b) => ({ visitId: b.visitId, start: b.start.toMillis() }));
+  const snap = await adminDb.collection('visits').where('technicianId', '==', techId).where('localDate', '==', date).get();
+  return snap.docs.filter((d) => d.data().status !== 'cancelled').map((d) => ({ visitId: d.id, start: d.data().start.getTime() as number }));
 }

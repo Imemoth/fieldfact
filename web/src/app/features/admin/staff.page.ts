@@ -19,14 +19,13 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
       <ng-template #setupBox let-s>
         <div class="ff-card ff-setup-box" role="status" data-testid="setup-link">
           <h2 class="h6 mb-1">Jelszóbeállító link: {{ s.email }}</h2>
-          <p class="small mb-2"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Érvényes <strong>{{ s.expiresAt | huTime }}</strong>-ig (1 óra), és csak egyszer használható. Lejárat után kérj „Új jelszólinket”.</p>
-          <p class="small ff-muted mb-2">A FieldFact nem küld levelet. Juttasd el ezt a linket a munkatársnak, vagy küldess vele a Firebase saját jelszó-visszaállító levelét.</p>
+          <p class="small mb-2"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>7 napig érvényes, és csak egyszer használható. Lejárat után kérj „Új jelszólinket”.</p>
+          <p class="small ff-muted mb-2">A FieldFact nem küld levelet. Juttasd el ezt a linket a munkatársnak.</p>
           <div class="input-group input-group-sm mb-2">
             <input class="form-control" [value]="s.link" readonly aria-label="Jelszóbeállító link" />
             <button type="button" class="btn btn-outline-secondary" (click)="copyLink(s.link)"><i class="bi bi-clipboard me-1" aria-hidden="true"></i>Másolás</button>
           </div>
-          <button type="button" class="btn btn-sm btn-link px-0" (click)="sendFirebaseEmail(s.email)" [disabled]="busy()">Jelszó-levél küldése a Firebase-szel</button>
-          <button type="button" class="btn btn-sm btn-link" (click)="setup.set(null)">Bezárás</button>
+          <button type="button" class="btn btn-sm btn-link px-0" (click)="setup.set(null)">Bezárás</button>
         </div>
       </ng-template>
       <div class="row g-3">
@@ -178,7 +177,7 @@ export class StaffPage {
     });
   }
   /** Levélküldés nélküli üzemben (éles) a szerver a linket adja vissza: az admin juttatja el. */
-  protected readonly setup = signal<{ email: string; link: string; expiresAt: number } | null>(null);
+  protected readonly setup = signal<{ email: string; link: string } | null>(null);
   /** A link doboza a munkatárs sora alatt jelenik meg; ha (még) nincs ilyen sor, a táblázat fölött. */
   protected readonly rowHasSetup = computed(() => {
     const s = this.setup();
@@ -186,7 +185,7 @@ export class StaffPage {
   });
   private afterLink(email: string, link: string | undefined, sentText: string) {
     if (link) {
-      this.setup.set({ email, link, expiresAt: Date.now() + 60 * 60_000 });
+      this.setup.set({ email, link });
       this.toast.show(`Jelszóbeállító link elkészült: ${email}`);
     } else {
       this.setup.set(null);
@@ -198,12 +197,6 @@ export class StaffPage {
       () => this.toast.show('Link a vágólapon.'),
       () => this.error.set('A másolás nem sikerült, jelöld ki a linket kézzel.'),
     );
-  }
-  sendFirebaseEmail(email: string) {
-    return this.run(async () => {
-      await this.ops.sendPasswordEmail(email);
-      this.toast.show(`Jelszó-visszaállító levél elküldve: ${email}`);
-    });
   }
   resend(u: StaffUser) {
     return this.run(async () => {
