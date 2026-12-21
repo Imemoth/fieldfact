@@ -3,7 +3,7 @@ import { callable, requireUser } from './lib/callable';
 import { fail } from './lib/errors';
 import { refreshIndex, type IndexKind, type RefreshResult } from './lib/listIndex';
 
-const KINDS: IndexKind[] = ['workOrders', 'sites', 'customers'];
+const KINDS: IndexKind[] = ['workOrders', 'sites', 'customers', 'technicians'];
 
 export const refreshLists = callable<{ kinds?: string[]; force?: boolean }, { results: RefreshResult[] }>(async (req) => {
   const actor = await requireUser(req, 'dispatcher', 'viewer', 'admin');

@@ -125,13 +125,36 @@ type DragPayload = { kind: 'job'; job: WorkOrder } | { kind: 'visit'; visit: Vis
             [areaPostalCodes]="areaCodes()" [selectedVisitId]="selectedVisitId()" [eligibility]="eligibility()" [now]="now()" [ghost]="ghost()"
             [placementMode]="!!placing()" [travelLegs]="travelLegs()"
             (selectVisit)="onSelectVisit($event.visit, $event.el)" (dragVisit)="startDrag({ kind: 'visit', visit: $event.visit }, $event.event, $event.grabOffsetMs)"
-            (trackTap)="onTrackTap($event)" (scrolled)="state.scroll.set($event)" />
+            (trackTap)="onTrackTap($event)" (scrolled)="state.scroll.set($event)" (pickTech)="pickTech($event)" />
         } @else {
-          <ff-week-view [weekDates]="weekDates()" [technicians]="visibleTechs()" [visits]="visits()!" [areaPostalCodes]="areaCodes()" [today]="today()" (openDay)="openDay($event)" />
+          <ff-week-view [weekDates]="weekDates()" [technicians]="visibleTechs()" [visits]="visits()!" [areaPostalCodes]="areaCodes()" [today]="today()" (openDay)="openDay($event)" (pickTech)="pickTech($event)" />
         }
       </section>
 
       <aside class="ff-side-panels" aria-label="Várólista és részletek">
+        @if (pickedTech(); as pt) {
+          <section class="ff-detail" aria-labelledby="tech-jobs-title" data-testid="tech-jobs">
+            <div class="d-flex align-items-start justify-content-between gap-2">
+              <h2 id="tech-jobs-title" class="h6 mb-1">{{ pt.displayName }} kiosztott munkái</h2>
+              <button type="button" class="btn-close" aria-label="Technikusszűrő törlése" (click)="state.techFilter.set('')"></button>
+            </div>
+            <div class="d-flex gap-2 small mb-2">
+              <a [routerLink]="['/technikusok', pt.uid]">Technikus adatlapja</a>
+            </div>
+            @if (techJobs().length) {
+              <ul class="list-unstyled small mb-0">
+                @for (w of techJobs(); track w.id) {
+                  <li class="py-1 border-bottom" data-testid="tech-job">
+                    <a [routerLink]="['/munkalapok', w.id]" class="fw-semibold">{{ w.number }}</a>
+                    @if (w.status === 'in_progress') { <span class="badge text-bg-success ms-1">Folyamatban</span> }
+                    <div>{{ w.activeVisitStart ? (w.activeVisitStart | huDateTime) : '' }} · {{ w.snapshot.siteName }}</div>
+                    <div class="ff-muted text-truncate">{{ w.snapshot.serviceName }}</div>
+                  </li>
+                }
+              </ul>
+            } @else { <p class="small ff-muted mb-0">Nincs kiosztott, nyitott munkája.</p> }
+          </section>
+        }
         @if (selectedVisit(); as v) {
           <section class="ff-detail" aria-labelledby="detail-title" data-testid="visit-detail">
             <div class="d-flex align-items-start justify-content-between gap-2">
@@ -213,6 +236,19 @@ export class DispatchPage {
   private readonly skills = toSignal(this.catalog.skills(), { initialValue: [] });
   protected readonly skillNames = computed(() => Object.fromEntries(this.skills().map((s) => [s.id, s.name])));
   protected readonly unscheduled = toSignal(this.woRepo.workOrders('unscheduled'));
+  /** A listaindexből (olcsó): a kiválasztott technikus ütemezett és folyamatban lévő munkái időrendben. */
+  private readonly allOrders = toSignal(this.woRepo.workOrders(), { initialValue: [] });
+  protected readonly pickedTech = computed(() => this.technicians().find((t) => t.uid === this.state.techFilter()) ?? null);
+  protected readonly techJobs = computed(() => {
+    const uid = this.state.techFilter();
+    if (!uid) return [];
+    return this.allOrders()
+      .filter((w) => w.activeTechnicianId === uid && (w.status === 'scheduled' || w.status === 'in_progress'))
+      .sort((a, b) => +(a.activeVisitStart ?? 0) - +(b.activeVisitStart ?? 0));
+  });
+  pickTech(uid: string) {
+    this.state.techFilter.set(this.state.techFilter() === uid ? '' : uid);
+  }
 
   protected readonly axis = computed<TimelineAxis>(() => this.prefs.prefs().axis);
   protected readonly queueCollapsed = computed(() => (this.narrow() ? !this.narrowQueueOpen() : this.prefs.prefs().queueCollapsed));

@@ -130,8 +130,9 @@ export class FirebaseStaffRepository extends StaffRepository {
     return watchQuery<StaffUser>(collection(this.db, 'users'), 'uid').pipe(map((l) => [...l].sort((a, b) => compareHu(a.displayName, b.displayName))));
   }
   technicians(): Observable<TechnicianProfile[]> {
-    return watchQuery<TechnicianProfile & { isTechnician: boolean }>(query(collection(this.db, 'technicians'), where('isTechnician', '==', true)), 'uid').pipe(
-      map((l) => [...l].sort((a, b) => compareHu(a.displayName, b.displayName))),
+    // Listaindexből (egy dokumentum a ~70 helyett minden naptár- és munkalap-megnyitáskor).
+    return watchIndexed<TechnicianProfile & { isTechnician: boolean }>('technicians', 'uid').pipe(
+      map((l) => l.filter((t) => t.isTechnician === true).sort((a, b) => compareHu(a.displayName, b.displayName))),
     );
   }
   technician(uid: string) {

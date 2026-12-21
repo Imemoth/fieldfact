@@ -5,6 +5,7 @@ import { callable, reqString, requireUser } from './lib/callable';
 import { fail } from './lib/errors';
 import { addEvent, userActor } from './lib/events';
 import { FieldValue, Timestamp, appBaseUrl, auth, col, mailEnabled } from './lib/firebase';
+import { invalidatePairings } from './lib/listIndex';
 import { queueMail } from './lib/mail';
 
 const DEFAULT_HOURS = Object.fromEntries(['1', '2', '3', '4', '5'].map((d) => [d, [{ start: '08:00', end: '16:00' }]]));
@@ -43,10 +44,11 @@ async function syncTechnicianProfile(uid: string, displayName: string, roles: Ro
   const isTechnician = roles.includes('technician');
   if (!snap.exists) {
     if (!isTechnician) return;
-    await ref.set({ displayName, active, isTechnician, areaIds: [], skillIds: [], workingHours: DEFAULT_HOURS, absences: [] });
+    await ref.set({ displayName, active, isTechnician, areaIds: [], skillIds: [], workingHours: DEFAULT_HOURS, absences: [], updatedAt: FieldValue.serverTimestamp() });
   } else {
-    await ref.update({ displayName, active, isTechnician });
+    await ref.update({ displayName, active, isTechnician, updatedAt: FieldValue.serverTimestamp() });
   }
+  await invalidatePairings();
 }
 
 /** Levélküldés nélkül (éles, MiniCRM-mel) a jelszóbeállító linket az admin kapja meg, ő juttatja el. */

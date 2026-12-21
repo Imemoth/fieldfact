@@ -15,7 +15,7 @@ let server: Server;
 let state: FakeState;
 const day = workday(3);
 
-async function indexItems(kind: 'workOrders' | 'sites' | 'customers') {
+async function indexItems(kind: 'workOrders' | 'sites' | 'customers' | 'technicians') {
   const out: Record<string, Record<string, unknown>> = {};
   for (let s = 0; s < INDEX_SHARDS[kind]; s++) Object.assign(out, (await adminDb.collection('listIndex').doc(`${kind}_${s}`).get()).data()?.items ?? {});
   return out;
@@ -40,7 +40,7 @@ describe('Listaindex', () => {
     expect(await errorCode(tech.call('refreshLists', {}))).toBe('PERMISSION_DENIED');
     const r = await viewerLike.call<{ results: { kind: string; full: boolean; changed: number }[] }>('refreshLists', {});
     expect(r.results.every((x) => x.full)).toBe(true);
-    for (const kind of ['workOrders', 'sites', 'customers'] as const) {
+    for (const kind of ['workOrders', 'sites', 'customers', 'technicians'] as const) {
       const n = (await adminDb.collection(kind).get()).size;
       expect(Object.keys(await indexItems(kind))).toHaveLength(n);
     }
@@ -58,6 +58,15 @@ describe('Listaindex', () => {
 
     await admin.call('deleteWorkOrder', { id });
     expect((await indexItems('workOrders'))[id]).toBeUndefined();
+  });
+
+  it('technikus-módosítás: az index frissül, a párosítás-gyorsítótár törlődik', async () => {
+    await adminDb.collection('syncState').doc('pairings').set({ rows: [], builtAt: Date.now() });
+    await admin.call('setMinicrmPairing', { technicianId: 'u-toth', minicrmUserId: '149700' });
+    expect((await adminDb.collection('syncState').doc('pairings').get()).exists).toBe(false);
+    await dispatcher.call('refreshLists', { kinds: ['technicians'], force: true });
+    expect((await indexItems('technicians'))['u-toth']).toMatchObject({ minicrmUserId: '149700' });
+    await admin.call('setMinicrmPairing', { technicianId: 'u-toth', minicrmUserId: null });
   });
 
   it('a szinkron futás után az index a MiniCRM-munkákat is tartalmazza', async () => {

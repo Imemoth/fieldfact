@@ -38,7 +38,7 @@ import {
         <tbody>
           @for (t of technicians(); track t.uid) {
             <tr>
-              <th scope="row" class="ff-week-name">{{ t.displayName }}</th>
+              <th scope="row" class="ff-week-name"><button type="button" class="ff-tl-name-btn" data-testid="tech-pick" [title]="t.displayName + ': csak az ő naptára és kiosztott munkái'" (click)="pickTech.emit(t.uid)">{{ t.displayName }}</button></th>
               @for (d of weekDates(); track d) {
                 <td [class.off]="!worksOn(t, d)" [class.today]="d === today()">
                   <div class="ff-week-cell">
@@ -69,6 +69,7 @@ export class WeekViewComponent {
   areaPostalCodes = input<string[] | null>(null);
   today = input<LocalDate>(localDateOf(Date.now()));
   openDay = output<LocalDate>();
+  pickTech = output<string>();
 
   private readonly byTechDay = computed(() => {
     const m = new Map<string, Visit[]>();

@@ -75,7 +75,7 @@ export interface TravelLegView {
               <div class="ff-tl-name">
                 <ff-monogram [name]="r.tech.displayName" size="sm" />
                 <div class="ff-tl-name-body">
-                  <span class="ff-tl-name-text text-truncate" [title]="r.tech.displayName">{{ r.tech.displayName }}</span>
+                  <button type="button" class="ff-tl-name-text ff-tl-name-btn text-truncate" [title]="r.tech.displayName + ': csak az ő naptára és kiosztott munkái'" data-testid="tech-pick" (click)="pickTech.emit(r.tech.uid)">{{ r.tech.displayName }}</button>
                   <span class="ff-tl-load" [attr.aria-label]="'Terheltség: ' + r.load">{{ r.load }}</span>
                   <span class="ff-tl-loadbar" aria-hidden="true"><span [style.width.%]="r.loadPct"></span></span>
                   @if (r.elig && !r.elig.ok) { <span class="ff-tl-elig bad">{{ r.elig.reason }}</span> }
@@ -151,6 +151,8 @@ export class DayTimelineComponent {
   dragVisit = output<{ visit: Visit; event: PointerEvent; grabOffsetMs: number }>();
   trackTap = output<Hit>();
   scrolled = output<{ left: number; top: number }>();
+  /** Kattintás a technikus nevére: szűrés rá + kiosztott munkái. */
+  pickTech = output<string>();
 
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
 

@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ROLES, ROLE_LABELS, EMAIL_RE, type Role, type StaffUser } from '@shared';
@@ -11,12 +12,28 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
 
 @Component({
   selector: 'ff-staff-page',
-  imports: [ReactiveFormsModule, FormsModule, PageHeaderComponent, ...UI],
+  imports: [ReactiveFormsModule, FormsModule, NgTemplateOutlet, PageHeaderComponent, ...UI],
   template: `
     <div class="container ff-main">
       <ff-page-header title="Munkatársak és hozzáférések" description="Szerepkörök, hozzáférés és meghívók. A meghívott a jelszóbeállító linken állítja be a jelszavát." />
+      <ng-template #setupBox let-s>
+        <div class="ff-card ff-setup-box" role="status" data-testid="setup-link">
+          <h2 class="h6 mb-1">Jelszóbeállító link: {{ s.email }}</h2>
+          <p class="small mb-2"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Érvényes <strong>{{ s.expiresAt | huTime }}</strong>-ig (1 óra), és csak egyszer használható. Lejárat után kérj „Új jelszólinket”.</p>
+          <p class="small ff-muted mb-2">A FieldFact nem küld levelet. Juttasd el ezt a linket a munkatársnak, vagy küldess vele a Firebase saját jelszó-visszaállító levelét.</p>
+          <div class="input-group input-group-sm mb-2">
+            <input class="form-control" [value]="s.link" readonly aria-label="Jelszóbeállító link" />
+            <button type="button" class="btn btn-outline-secondary" (click)="copyLink(s.link)"><i class="bi bi-clipboard me-1" aria-hidden="true"></i>Másolás</button>
+          </div>
+          <button type="button" class="btn btn-sm btn-link px-0" (click)="sendFirebaseEmail(s.email)" [disabled]="busy()">Jelszó-levél küldése a Firebase-szel</button>
+          <button type="button" class="btn btn-sm btn-link" (click)="setup.set(null)">Bezárás</button>
+        </div>
+      </ng-template>
       <div class="row g-3">
         <div class="col-lg-8">
+          @if (setup(); as s) {
+            @if (!rowHasSetup()) { <div class="mb-3"><ng-container *ngTemplateOutlet="setupBox; context: { $implicit: s }" /></div> }
+          }
           @if (users() === undefined) { <ff-loading /> }
           @else {
             <div class="table-responsive ff-card p-0">
@@ -55,24 +72,15 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
                         <button type="button" class="btn btn-sm btn-link" (click)="resend(u)" [disabled]="busy() || !u.email" [attr.title]="u.email ? null : 'Előbb adj meg e-mail-címet.'">Új jelszólink</button>
                       </td>
                     </tr>
+                    @if (setup(); as s) {
+                      @if (s.email === u.email) { <tr><td colspan="4" class="border-0 pt-0"><ng-container *ngTemplateOutlet="setupBox; context: { $implicit: s }" /></td></tr> }
+                    }
                   }
                 </tbody>
               </table>
             </div>
           }
           @if (error()) { <div class="alert alert-danger mt-3" role="alert">{{ error() }}</div> }
-          @if (setup(); as s) {
-            <div class="ff-card mt-3" role="status" data-testid="setup-link">
-              <h2 class="h6 mb-2">Jelszóbeállító link: {{ s.email }}</h2>
-              <p class="small ff-muted mb-2">A FieldFact nem küld levelet. Juttasd el ezt a linket a munkatársnak, vagy küldess vele a Firebase saját jelszó-visszaállító levelét.</p>
-              <div class="input-group input-group-sm mb-2">
-                <input class="form-control" [value]="s.link" readonly aria-label="Jelszóbeállító link" />
-                <button type="button" class="btn btn-outline-secondary" (click)="copyLink(s.link)"><i class="bi bi-clipboard me-1" aria-hidden="true"></i>Másolás</button>
-              </div>
-              <button type="button" class="btn btn-sm btn-link px-0" (click)="sendFirebaseEmail(s.email)" [disabled]="busy()">Jelszó-levél küldése a Firebase-szel</button>
-              <button type="button" class="btn btn-sm btn-link" (click)="setup.set(null)">Bezárás</button>
-            </div>
-          }
         </div>
         <div class="col-lg-4">
           <form class="ff-card" [formGroup]="invite" (ngSubmit)="sendInvite()" novalidate aria-labelledby="inv-title">
@@ -170,10 +178,15 @@ export class StaffPage {
     });
   }
   /** Levélküldés nélküli üzemben (éles) a szerver a linket adja vissza: az admin juttatja el. */
-  protected readonly setup = signal<{ email: string; link: string } | null>(null);
+  protected readonly setup = signal<{ email: string; link: string; expiresAt: number } | null>(null);
+  /** A link doboza a munkatárs sora alatt jelenik meg; ha (még) nincs ilyen sor, a táblázat fölött. */
+  protected readonly rowHasSetup = computed(() => {
+    const s = this.setup();
+    return !!s && !!this.users()?.some((u) => u.email === s.email);
+  });
   private afterLink(email: string, link: string | undefined, sentText: string) {
     if (link) {
-      this.setup.set({ email, link });
+      this.setup.set({ email, link, expiresAt: Date.now() + 60 * 60_000 });
       this.toast.show(`Jelszóbeállító link elkészült: ${email}`);
     } else {
       this.setup.set(null);

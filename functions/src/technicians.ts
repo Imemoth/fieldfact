@@ -6,7 +6,7 @@ import { eachDate, formatDateTimeHu, formatRangeHu, localDateOf, timeToMinutes }
 import { callable, optString, reqNumber, reqString, reqStringArray, requireUser } from './lib/callable';
 import { fail } from './lib/errors';
 import { addEvent, userActor } from './lib/events';
-import { capacityId, col, db, msToTs, tsToMs } from './lib/firebase';
+import { FieldValue, capacityId, col, db, msToTs, tsToMs } from './lib/firebase';
 import { bookingsOf, loadAreas, loadSkillNames, toSchedTechnician } from './lib/repo';
 import { jobOf } from './lib/booking';
 import { newToken } from './lib/tokens';
@@ -60,7 +60,7 @@ export const saveTechnicianProfile = callable<{ uid: string; areaIds: string[]; 
     if (broken.length) {
       fail('VALIDATION', `A módosítás után ${broken.length} meglévő kiszállás már nem felelne meg – előbb ütemezd át őket: ${broken.slice(0, 5).join('; ')}`);
     }
-    tx.update(ref, { areaIds, skillIds, workingHours });
+    tx.update(ref, { areaIds, skillIds, workingHours, updatedAt: FieldValue.serverTimestamp() });
     addEvent(tx, { type: 'TECHNICIAN_PROFILE_UPDATED', message: `Technikusi profil módosítva: ${snap.data()!.displayName}`, actor: userActor(actor), data: { uid } });
   });
   return { ok: true };
@@ -86,7 +86,7 @@ export const addAbsence = callable<{ uid: string; start: number; end: number; re
       fail('ABSENCE_CONFLICT', `A távollét ütközik ${conflicts.length} kiszállással (${conflicts.map((c) => formatRangeHu(c.start, c.end)).join('; ')}). Előbb ütemezd át őket.`);
     }
     const absences = [...(snap.data()!.absences ?? []), { id, start: msToTs(start), end: msToTs(end), reason }];
-    tx.update(ref, { absences });
+    tx.update(ref, { absences, updatedAt: FieldValue.serverTimestamp() });
     addEvent(tx, { type: 'ABSENCE_ADDED', message: `Távollét rögzítve: ${snap.data()!.displayName}, ${formatDateTimeHu(start)} – ${formatDateTimeHu(end)} (${reason})`, actor: userActor(actor), data: { uid } });
   });
   return { id };
@@ -103,7 +103,7 @@ export const removeAbsence = callable<{ uid: string; absenceId: string }, { ok: 
     const list = (snap.data()!.absences ?? []) as { id: string; start: unknown; end: unknown }[];
     const a = list.find((x) => x.id === absenceId);
     if (!a) fail('NOT_FOUND');
-    tx.update(ref, { absences: list.filter((x) => x.id !== absenceId) });
+    tx.update(ref, { absences: list.filter((x) => x.id !== absenceId), updatedAt: FieldValue.serverTimestamp() });
     addEvent(tx, { type: 'ABSENCE_REMOVED', message: `Távollét törölve: ${snap.data()!.displayName}, ${formatDateTimeHu(tsToMs(a.start))} – ${formatDateTimeHu(tsToMs(a.end))}`, actor: userActor(actor), data: { uid } });
   });
   return { ok: true };

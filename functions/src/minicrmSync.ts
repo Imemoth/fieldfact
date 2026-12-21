@@ -4,7 +4,7 @@
  * A MiniCRM-be semmit nem ír. Ügyfélnek nem megy levél a szinkronizált munkákról.
  */
 import type { DocumentSnapshot, Transaction } from 'firebase-admin/firestore';
-import { freshIndex, refreshIndex } from './lib/listIndex';
+import { freshIndex, invalidatePairings, pairingsRef, refreshIndex } from './lib/listIndex';
 import { onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { timingSafeEqual } from 'node:crypto';
@@ -80,10 +80,6 @@ interface Ctx {
 
 /** A párosítások gyorsítótára (1 olvasás a ~70 technikus-dokumentum helyett minden webhooknál). */
 const PAIRINGS_TTL_MS = 60 * 60_000;
-const pairingsRef = () => db.collection('syncState').doc('pairings');
-export async function invalidatePairings(): Promise<void> {
-  await pairingsRef().delete().catch(() => undefined);
-}
 async function loadPairings(): Promise<Map<string, TechnicianRef>> {
   const cached = (await pairingsRef().get()).data();
   let rows: { minicrmUserId: string; id: string; name: string }[];
@@ -497,6 +493,10 @@ export async function runMinicrmSyncOnce(opts: RunOptions): Promise<SyncSummary 
       // így az egymást követő futások folytatják a betöltést (a MiniCRM-hívások száma korlátozott).
       const known = new Set(synced.map((e) => String(e.data.external.projectId)));
       targets.sort((a, b) => Number(known.has(a.id)) - Number(known.has(b.id)));
+      // Egy adatlap csak egyszer (a lista lapozása átfedhet, és a „kikerült” lista is tartalmazhatja).
+      const seen = new Set<string>();
+      const unique = targets.filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true)));
+      targets.splice(0, targets.length, ...unique);
     }
     const skipped = await forEachLimited(targets, opts.concurrency ?? 1, deadline, async (t) => {
       try {

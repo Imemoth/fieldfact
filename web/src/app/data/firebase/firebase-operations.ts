@@ -22,6 +22,13 @@ const INDEX_AFTER: Record<string, string[]> = {
   startVisit: ['workOrders'],
   completeVisit: ['workOrders'],
   setSiteLocation: ['sites'],
+  saveTechnicianProfile: ['technicians'],
+  addAbsence: ['technicians'],
+  removeAbsence: ['technicians'],
+  setTechnicianHome: ['technicians'],
+  setMinicrmPairing: ['technicians'],
+  inviteStaff: ['technicians'],
+  updateStaff: ['technicians'],
 };
 
 export async function call<R>(name: string, data: unknown): Promise<R> {

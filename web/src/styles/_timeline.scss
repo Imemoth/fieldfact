@@ -230,3 +230,6 @@ body.ff-dragging, body.ff-dragging * { cursor: grabbing !important; user-select:
 .ff-tl-travel.tight { background: var(--bs-danger, #dc3545); color: #fff; }
 .ff-tl-travel { top: 2px; }
 .ff-tl-travel.vert { top: auto; transform: translateY(-100%); left: 2px; }
+/* Technikus neve gombként: szűrés rá + kiosztott munkái (dispatch.page.ts) */
+.ff-tl-name-btn { background: none; border: 0; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; max-width: 100%; }
+.ff-tl-name-btn:hover, .ff-tl-name-btn:focus-visible { text-decoration: underline; }

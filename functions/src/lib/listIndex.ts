@@ -114,3 +114,9 @@ export async function freshIndex(kind: IndexKind, force = false) {
   await refreshIndex(kind, { force });
   return readIndex(kind);
 }
+
+/** A MiniCRM-párosítások gyorsítótára (minicrmSync.ts loadPairings); technikus-módosításkor törlendő. */
+export const pairingsRef = () => db.collection('syncState').doc('pairings');
+export async function invalidatePairings(): Promise<void> {
+  await pairingsRef().delete().catch(() => undefined);
+}

@@ -369,7 +369,7 @@ export const setTechnicianHome = callable<{ uid: string; homeTown?: string | nul
   const ref = col.technicians().doc(uid);
   if (!(await ref.get()).exists) fail('NOT_FOUND');
   if (!homeTown) {
-    await ref.set({ homeTown: FieldValue.delete(), homeGeo: FieldValue.delete() }, { merge: true });
+    await ref.set({ homeTown: FieldValue.delete(), homeGeo: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     return { ok: true, homeTown: null, found: false };
   }
   if (/\d/.test(homeTown) && !/^\d{4}\s+\S/.test(homeTown)) fail('VALIDATION', 'Csak a település nevét add meg (pontos cím nem kell).');
@@ -381,7 +381,7 @@ export const setTechnicianHome = callable<{ uid: string; homeTown?: string | nul
       console.warn('lakhely geokódolás hiba', e instanceof Error ? e.message : e);
     }
   }
-  await ref.set({ homeTown, homeGeo: homeGeo ?? FieldValue.delete() }, { merge: true });
+  await ref.set({ homeTown, homeGeo: homeGeo ?? FieldValue.delete(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
   return { ok: true, homeTown, found: !!homeGeo };
 });
 
