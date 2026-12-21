@@ -11,6 +11,8 @@ export const environment = {
   },
   /** Fiktív demó szervezetnév az oldalsávban (V1.1 S13). */
   organizationName: 'Multi Alarm Zrt.',
+  /** MiniCRM-rendszer címe a közvetlen linkekhez (munkalap: #Project-71/{id}). */
+  minicrmUrl: 'https://r3.minicrm.hu/77784',
   functionsRegion: 'europe-central2',
   emulatorPorts: { auth: 9099, firestore: 8080, functions: 5001 },
   /** Éles: a Netlify-oldal címe (pl. https://fieldfact-api.netlify.app). Üres: Firebase Functions / emulátor. */

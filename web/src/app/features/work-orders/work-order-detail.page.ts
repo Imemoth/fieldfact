@@ -44,7 +44,9 @@ interface TimelineItem {
         @let w = wo()!;
         <ff-page-header [title]="'Munkalap ' + w.number" backLink="/szervezes" backLabel="Naptár">
           <ff-status ffHeaderBadge [status]="w.status" />
-          @if (w.external) { <span ffHeaderBadge class="badge text-bg-info ms-1" title="A munkalap a MiniCRM-ből szinkronizálódik; a változásokat a MiniCRM-ben kell rögzíteni.">MiniCRM · #{{ w.external.projectId }}</span> }
+          @if (w.external) {
+            <a ffHeaderBadge class="badge text-bg-info ms-1 text-decoration-none" [href]="minicrmUrl + '/#Project-71/' + w.external.projectId" target="_blank" rel="noopener noreferrer" title="A munkalap a MiniCRM-ből szinkronizálódik; a változásokat a MiniCRM-ben kell rögzíteni. Megnyitás a MiniCRM-ben.">MiniCRM · #{{ w.external.projectId }} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+          }
           <p ffHeaderMeta class="ff-page-desc">{{ w.snapshot.serviceName }} · {{ w.snapshot.customerName }} · {{ w.snapshot.siteName }}</p>
           @if (w.external) {
             <a class="btn btn-ff" [href]="w.external.url" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Megnyitás a MiniCRM-ben</a>
@@ -214,6 +216,7 @@ interface TimelineItem {
 export class WorkOrderDetailPage {
   /** Ügyféllinkes foglalás (éles, MiniCRM-mel összekötött üzemben kikapcsolva – docs/NETLIFY.md). */
   protected readonly customerLinks = environment.features.customerLinks;
+  protected readonly minicrmUrl = environment.minicrmUrl;
   id = input.required<string>();
   private readonly woRepo = inject(WorkOrderRepository);
   private readonly visitRepo = inject(VisitRepository);

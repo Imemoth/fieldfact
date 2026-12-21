@@ -6,7 +6,7 @@ import { catchError, of } from 'rxjs';
 import { WORK_ORDER_STATUS_LABELS, matchesSearch, type WorkOrder, type WorkOrderStatus } from '@shared';
 import { WorkOrderRepository } from '../../core/ports';
 import { errorText } from '../../core/errors';
-import { UI } from '../../ui/ui';
+import { UI, pageOf } from '../../ui/ui';
 import { PageHeaderComponent } from '../../ui/page-header.component';
 
 @Component({
@@ -20,11 +20,11 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
       <div class="ff-card ff-filterbar mb-3 d-flex flex-wrap gap-2">
         <div class="flex-grow-1">
           <label class="visually-hidden" for="q">Keresés</label>
-          <input id="q" class="form-control" placeholder="Keresés sorszámra, ügyfélre, objektumra…" [ngModel]="q()" (ngModelChange)="q.set($event)" />
+          <input id="q" class="form-control" placeholder="Keresés sorszámra, ügyfélre, objektumra…" [ngModel]="q()" (ngModelChange)="q.set($event); page.set(0)" />
         </div>
         <div>
           <label class="visually-hidden" for="st">Állapot</label>
-          <select id="st" class="form-select" [ngModel]="status()" (ngModelChange)="status.set($event)">
+          <select id="st" class="form-select" [ngModel]="status()" (ngModelChange)="status.set($event); page.set(0)">
             <option value="">Minden állapot</option>
             @for (s of statuses; track s) { <option [value]="s">{{ labels[s] }}</option> }
           </select>
@@ -35,11 +35,12 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
       @else if (!filtered().length) {
         <ff-empty text="Nincs a szűrésnek megfelelő munkalap."><a routerLink="/munkalapok/uj" class="btn btn-sm btn-primary">Új munkalap</a></ff-empty>
       } @else {
+        <ff-pager [total]="all()!.length" [filtered]="filtered().length" [size]="pageSize" unit="munkalap" [(page)]="page" />
         <div class="table-responsive ff-card p-0">
           <table class="table table-hover align-middle mb-0">
             <thead><tr><th>Sorszám</th><th>Objektum</th><th>Szolgáltatás</th><th>Állapot</th><th>Időpont</th><th>Technikus</th></tr></thead>
             <tbody>
-              @for (w of filtered(); track w.id) {
+              @for (w of paged(); track w.id) {
                 <tr>
                   <td><a [routerLink]="['/munkalapok', w.id]" class="fw-semibold">{{ w.number }}</a></td>
                   <td>{{ w.snapshot.siteName }}<div class="small ff-muted">{{ w.snapshot.customerName }}</div></td>
@@ -52,6 +53,7 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
             </tbody>
           </table>
         </div>
+        <ff-pager [total]="all()!.length" [filtered]="filtered().length" [size]="pageSize" unit="munkalap" [(page)]="page" />
       }
     </div>
   `,
@@ -71,6 +73,9 @@ export class WorkOrderListPage {
       }),
     ),
   );
+  protected readonly pageSize = 50;
+  protected readonly page = signal(0);
+  protected readonly paged = computed(() => pageOf(this.filtered(), this.page(), this.pageSize));
   protected readonly filtered = computed(() =>
     (this.all() ?? []).filter(
       (w) => (!this.status() || w.status === this.status()) && matchesSearch(`${w.number} ${w.snapshot.customerName} ${w.snapshot.siteName} ${w.snapshot.siteAddress} ${w.snapshot.serviceName}`, this.q()),

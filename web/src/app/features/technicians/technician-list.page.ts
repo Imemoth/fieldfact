@@ -1,8 +1,8 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { CatalogRepository, StaffRepository } from '../../core/ports';
-import { UI } from '../../ui/ui';
+import { UI, pageOf } from '../../ui/ui';
 import { PageHeaderComponent } from '../../ui/page-header.component';
 
 @Component({
@@ -13,11 +13,12 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
       <ff-page-header title="Technikusok" description="Új technikust az adminisztrátor hív meg „technikus” szerepkörrel; itt a területeit, kompetenciáit, munkaidejét és távolléteit kezelheted." />
       @if (techs() === undefined) { <ff-loading /> }
       @else {
+        <ff-pager [total]="techs()!.length" [filtered]="techs()!.length" [size]="pageSize" unit="technikus" [(page)]="page" />
         <div class="table-responsive ff-card p-0">
           <table class="table align-middle mb-0">
             <thead><tr><th>Név</th><th>Területek</th><th>Kompetenciák</th><th>Állapot</th></tr></thead>
             <tbody>
-              @for (t of techs(); track t.uid) {
+              @for (t of paged(); track t.uid) {
                 <tr>
                   <td><a [routerLink]="['/technikusok', t.uid]" class="fw-semibold">{{ t.displayName }}</a></td>
                   <td class="small">{{ names(t.areaIds, areaNames()) }}</td>
@@ -28,6 +29,7 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
             </tbody>
           </table>
         </div>
+        <ff-pager [total]="techs()!.length" [filtered]="techs()!.length" [size]="pageSize" unit="technikus" [(page)]="page" />
       }
     </div>
   `,
@@ -36,6 +38,9 @@ export class TechnicianListPage {
   private readonly staff = inject(StaffRepository);
   private readonly catalog = inject(CatalogRepository);
   protected readonly techs = toSignal(this.staff.technicians());
+  protected readonly pageSize = 25;
+  protected readonly page = signal(0);
+  protected readonly paged = computed(() => pageOf(this.techs() ?? [], this.page(), this.pageSize));
   private readonly areas = toSignal(this.catalog.areas(), { initialValue: [] });
   private readonly skills = toSignal(this.catalog.skills(), { initialValue: [] });
   protected readonly areaNames = computed(() => Object.fromEntries(this.areas().map((a) => [a.id, a.name])));
