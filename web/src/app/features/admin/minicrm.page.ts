@@ -41,10 +41,10 @@ const TRIGGER_LABELS: Record<SyncRun['trigger'], string> = { schedule: 'Ütemeze
                         <td class="text-end">{{ r.updated }}</td>
                         <td class="text-end">{{ r.cancelled }}</td>
                         <td class="text-end">{{ r.unchanged }}</td>
-                        <td>
+                        <td><div class="d-flex flex-wrap gap-1">
                           @if (r.ok) { <span class="badge text-bg-success">Rendben</span> } @else { <span class="badge text-bg-danger">{{ r.errors.length }} hiba</span> }
-                          @if (r.warnings.length) { <span class="badge text-bg-warning ms-1">{{ r.warnings.length }} figyelmeztetés</span> }
-                        </td>
+                          @if (r.warnings.length) { <span class="badge text-bg-warning" [title]="r.warnings.length + ' figyelmeztetés'">{{ r.warnings.length }} figyelm.</span> }
+                        </div></td>
                       </tr>
                       @if (r.errors.length || r.warnings.length) {
                         <tr><td colspan="7" class="small">

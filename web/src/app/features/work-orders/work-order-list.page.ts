@@ -50,7 +50,7 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
             <tbody>
               @for (w of paged(); track w.id) {
                 <tr>
-                  <td><a [routerLink]="['/munkalapok', w.id]" class="fw-semibold">{{ w.number }}</a></td>
+                  <td class="text-nowrap"><a [routerLink]="['/munkalapok', w.id]" class="fw-semibold">{{ w.number }}</a></td>
                   <td>{{ w.snapshot.siteName }}<div class="small ff-muted">{{ w.snapshot.customerName }}</div></td>
                   <td>{{ w.snapshot.serviceName }}</td>
                   <td><ff-status [status]="w.status" /></td>

@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { compressPostalCodes, expandPostalCodes } from '../../core/postal-ranges';
 import { POSTAL_CODE_RE, type Area, type Service, type Skill } from '@shared';
 import { CatalogRepository } from '../../core/ports';
 import { ToastService } from '../../core/toast.service';
@@ -64,7 +65,7 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
             <ul class="list-unstyled">
               @for (a of areas(); track a.id) {
                 <li class="border-top py-2"><strong>{{ a.name }}</strong> <button type="button" class="btn btn-sm btn-link" (click)="editArea(a)">Szerkesztés</button>
-                  <div class="small ff-muted text-break">{{ a.postalCodes.join(', ') }}</div>
+                  <div class="small ff-muted text-break">{{ postalText(a.postalCodes) }} <span class="ff-muted">({{ a.postalCodes.length }} db)</span></div>
                   @if (area.id === a.id) { <div class="ff-inline-edit mt-2"><ng-container [ngTemplateOutlet]="areaForm" /></div> }</li>
               }
             </ul>
@@ -72,7 +73,7 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
             <ng-template #areaForm>
             <h3 class="h6">{{ area.id ? 'Terület szerkesztése' : 'Új terület' }}</h3>
             <label class="form-label small" for="ar-name">Név</label><input id="ar-name" class="form-control mb-2" [(ngModel)]="area.name" />
-            <label class="form-label small" for="ar-codes">Irányítószámok (vesszővel vagy szóközzel elválasztva)</label>
+            <label class="form-label small" for="ar-codes">Irányítószámok (vesszővel elválasztva; tartomány is megadható, pl. 1000-1299)</label>
             <textarea id="ar-codes" class="form-control mb-2" rows="2" [(ngModel)]="area.codes"></textarea>
             <div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-primary" (click)="saveArea()" [disabled]="busy()">Mentés</button>
               @if (area.id) { <button type="button" class="btn btn-sm btn-outline-secondary" (click)="area = { id: '', name: '', codes: '' }">Mégse</button> }</div>
@@ -123,7 +124,7 @@ export class SettingsPage {
     this.svc.requiredSkillIds = l.includes(id) ? l.filter((x) => x !== id) : [...l, id];
   }
   editArea(a: Area) {
-    this.area = { id: a.id, name: a.name, codes: a.postalCodes.join(', ') };
+    this.area = { id: a.id, name: a.name, codes: compressPostalCodes(a.postalCodes).replace(/–/g, '-') };
   }
 
   private async run(fn: () => Promise<void>, ok: string) {
@@ -153,9 +154,12 @@ export class SettingsPage {
     }, 'Szolgáltatás mentve.');
   }
 
+  protected postalText(codes: readonly string[]) { return compressPostalCodes(codes); }
+
   saveArea() {
-    const codes = [...new Set(this.area.codes.split(/[\s,;]+/).map((c) => c.trim()).filter(Boolean))];
-    const bad = codes.filter((c) => !POSTAL_CODE_RE.test(c));
+    const parsed = expandPostalCodes(this.area.codes);
+    const codes = parsed.codes;
+    const bad = [...parsed.bad, ...codes.filter((c) => !POSTAL_CODE_RE.test(c))];
     if (!this.area.name.trim() || !codes.length || bad.length) {
       this.error.set(bad.length ? `Érvénytelen irányítószám: ${bad.join(', ')}` : 'Adj meg nevet és legalább egy irányítószámot.');
       return;

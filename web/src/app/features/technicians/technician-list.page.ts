@@ -20,7 +20,7 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
             <tbody>
               @for (t of paged(); track t.uid) {
                 <tr>
-                  <td><a [routerLink]="['/technikusok', t.uid]" class="fw-semibold">{{ t.displayName }}</a></td>
+                  <td class="text-nowrap"><a [routerLink]="['/technikusok', t.uid]" class="fw-semibold">{{ t.displayName }}</a></td>
                   <td class="small">{{ names(t.areaIds, areaNames()) }}</td>
                   <td class="small">{{ names(t.skillIds, skillNames()) }}</td>
                   <td>@if (t.active) { <span class="badge ff-badge-ok">Aktív</span> } @else { <span class="badge ff-badge-off">Letiltva</span> }</td>

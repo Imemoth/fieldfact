@@ -158,7 +158,7 @@ import { minicrmContactUrl } from '../../core/minicrm-links';
                     </div>
                   </div>
                 } @else {
-                  <p class="small ff-muted">Ezek a műveletek értesítést küldenek vagy véglegesek. Megerősítést kérünk.</p>
+                  <p class="small ff-muted">Ezek a műveletek véglegesek, ezért megerősítést kérünk. Levél nem megy ki, a MiniCRM-ben nem változik semmi.</p>
                   <div class="d-flex flex-wrap gap-2">
                     @if (canPerform(w.status, 'cancelVisit')) {
                       <button type="button" class="btn btn-outline-danger" (click)="confirming.set('visit')" [disabled]="busy()">Kiszállás lemondása</button>
