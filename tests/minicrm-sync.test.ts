@@ -77,9 +77,9 @@ describe('MiniCRM szinkron', () => {
       ...(await adminDb.collection('sites').where('source', '==', 'minicrm').get()).docs,
     ];
     const all = JSON.stringify(docs.map((d) => d.data()));
-    for (const bad of ['Minta Péter', '+3630', 'example.test', 'Teszt Személynév', 'Teszt Magánszemély']) expect(all).not.toContain(bad);
+    for (const bad of ['Minta Péter', '+3630', 'example.test', 'Teszt Személynév']) expect(all).not.toContain(bad);
     expect(all).toContain('Minta Oktatási Központ Kft.'); // cégnév átkerül
-    expect(all).toContain('Magánszemély (MiniCRM ügyfél #500002)');
+    expect(all).toContain('Teszt Magánszemély'); // magánszemély neve átkerül (2026-12-21 döntés)
     expect((await adminDb.collection('mail').where('workOrderId', '==', workOrderDocId('900001', '7000001')).get()).size).toBe(0);
   });
 

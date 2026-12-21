@@ -146,12 +146,12 @@ export function todoDuration(todo: MiniCrmTodo): number {
   return Math.min(MAX_DURATION, Math.max(MIN_DURATION, Math.round(d)));
 }
 
-/** Ügyfél megjelenített neve: cégnév átkerül, magánszemély neve nem (személyes adat). */
+/** Ügyfél megjelenített neve: cégnév és – a felhasználó 2026-12-21-i döntése szerint – magánszemély neve is átkerül.
+ *  Elérhetőség (telefon, e-mail) és a teendő megjegyzése továbbra sem. */
 export function customerDisplayName(contact: MiniCrmContact | null, contactId: string): string {
-  const type = s(contact?.Type).toLowerCase();
-  const name = s(contact?.Name);
-  if ((type === 'business' || type === 'cég') && name) return name.slice(0, 160);
-  return `Magánszemély (MiniCRM ügyfél #${contactId || '?'})`;
+  const name = s(contact?.Name).replace(/\s+/g, ' ').trim();
+  if (name) return name.slice(0, 160);
+  return `Ismeretlen ügyfél (MiniCRM #${contactId || '?'})`;
 }
 
 // ---------- leképezés ----------

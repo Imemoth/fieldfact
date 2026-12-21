@@ -88,14 +88,13 @@ describe('MiniCRM leképezés', () => {
     expect(job.customer.name).toBe('Minta Iskola Kft.');
   });
 
-  it('nincs személyes adat: megjegyzés, munkalapnév, magánszemély neve nem kerül át', () => {
+  it('nincs elérhetőség: megjegyzés, munkalapnév nem kerül át; magánszemély neve igen', () => {
     const job = mapTodo(project, todo, ctx(true, { Type: 'Person', Name: 'Kovács János' }))!;
     const all = JSON.stringify(job);
     expect(all).not.toContain('Minta Péter');
     expect(all).not.toContain('+3630');
     expect(all).not.toContain('@example.test');
-    expect(all).not.toContain('Kovács János');
-    expect(job.customer.name).toBe('Magánszemély (MiniCRM ügyfél #500001)');
+    expect(job.customer.name).toBe('Kovács János');
     expect(job.description).toContain('MiniCRM munkalap: #900001 (ML-2026/000001)');
   });
 
@@ -128,9 +127,10 @@ describe('MiniCRM leképezés', () => {
     expect(planClose({ status: 'completed' })).toBe('noop');
   });
 
-  it('ügyfélnév: cég igen, magánszemély nem', () => {
+  it('ügyfélnév: cég és magánszemély is; név nélkül azonosító', () => {
     expect(customerDisplayName({ Type: 'Business', Name: 'ABC Kft.' }, '1')).toBe('ABC Kft.');
-    expect(customerDisplayName(null, '2')).toBe('Magánszemély (MiniCRM ügyfél #2)');
+    expect(customerDisplayName({ Type: 'Person', Name: 'Minta  Anna' }, '3')).toBe('Minta Anna');
+    expect(customerDisplayName(null, '2')).toBe('Ismeretlen ügyfél (MiniCRM #2)');
   });
 
   it('párosítási javaslat e-mail, majd ékezetfüggetlen név alapján', () => {
