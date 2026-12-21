@@ -47,6 +47,8 @@ export const col = {
   bookingLinks: () => db.collection('bookingLinks'),
   events: () => db.collection('events'),
   mail: () => db.collection('mail'),
+  /** FieldFactben törölt MiniCRM-munkák: a szinkron ezeket nem hozza létre újra. */
+  minicrmDeleted: () => db.collection('minicrmDeleted'),
   counters: () => db.collection('counters'),
 };
 

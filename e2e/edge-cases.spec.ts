@@ -68,8 +68,8 @@ test('Nincs alkalmas technikus: érthető indoklás; kézi kiosztás ütközésn
   // A panel adatai (technikusok, kompetenciák) aszinkron töltődnek: előbb várjuk meg, hogy betöltődjenek,
   // különben a később érkező lista visszaállíthatja a választást (V1 baseline flake, docs/DELIVERY.md 6.).
   await page.getByRole('tab', { name: 'Kézi kiosztás' }).click();
-  await expect(page.getByRole('list', { name: 'Technikusok alkalmassága' })).toContainText('Kovács Kristóf – illetékes');
   const techSelect = page.getByLabel('Technikus', { exact: true });
+  await expect(techSelect.locator('option', { hasText: 'Kovács Kristóf' })).toBeEnabled();
   await techSelect.selectOption({ label: 'Kovács Kristóf' });
   await expect(techSelect).toHaveValue(/.+/);
   const [datePart, timePart] = current.split(/\s(?=\d{2}:\d{2}$)/);
@@ -78,7 +78,11 @@ test('Nincs alkalmas technikus: érthető indoklás; kézi kiosztás ütközésn
   await page.getByLabel('Kezdés').selectOption(timePart);
   await expect(techSelect).toHaveValue(/.+/);
   await page.getByRole('button', { name: 'Kiosztás' }).click();
-  await expect(page.getByRole('alert')).toContainText('Ütközik egy másik kiszállással');
+  // Foglalt időpont: megerősítést kér; Mégse → nem jön létre foglalás, a meglévő marad
+  const confirmBox = page.getByTestId('conflict-confirm');
+  await expect(confirmBox).toContainText('Ütközik egy másik kiszállással');
+  await confirmBox.getByRole('button', { name: 'Mégse' }).click();
+  await expect(confirmBox).toHaveCount(0);
   await page.goto('/munkalapok/wo-minta');
   await expect(page.getByText(current).first()).toBeVisible();
   await ctx.close();

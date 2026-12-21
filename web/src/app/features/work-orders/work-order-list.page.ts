@@ -29,6 +29,14 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
             @for (s of statuses; track s) { <option [value]="s">{{ labels[s] }}</option> }
           </select>
         </div>
+        <div>
+          <label class="visually-hidden" for="tech">Technikus</label>
+          <select id="tech" class="form-select" [ngModel]="tech()" (ngModelChange)="tech.set($event); page.set(0)">
+            <option value="">Minden technikus</option>
+            <option value="__none">Nincs technikus</option>
+            @for (t of techOptions(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+          </select>
+        </div>
       </div>
       @if (error()) { <ff-error [text]="error()!" /> }
       @else if (all() === undefined) { <ff-loading /> }
@@ -64,6 +72,7 @@ export class WorkOrderListPage {
   protected readonly statuses = Object.keys(WORK_ORDER_STATUS_LABELS) as WorkOrderStatus[];
   protected readonly q = signal('');
   protected readonly status = signal('');
+  protected readonly tech = signal('');
   protected readonly error = signal<string | null>(null);
   protected readonly all = toSignal(
     this.repo.workOrders().pipe(
@@ -76,9 +85,19 @@ export class WorkOrderListPage {
   protected readonly pageSize = 50;
   protected readonly page = signal(0);
   protected readonly paged = computed(() => pageOf(this.filtered(), this.page(), this.pageSize));
+  /** A munkalapokon szereplő technikusok, név szerint. */
+  protected readonly techOptions = computed(() => {
+    const m = new Map<string, string>();
+    for (const w of this.all() ?? []) if (w.activeTechnicianId) m.set(w.activeTechnicianId, w.activeTechnicianName || w.activeTechnicianId);
+    return [...m.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'hu'));
+  });
+  private readonly techMatch = (w: WorkOrder) => {
+    const t = this.tech();
+    return !t || (t === '__none' ? !w.activeTechnicianId : w.activeTechnicianId === t);
+  };
   protected readonly filtered = computed(() =>
     (this.all() ?? []).filter(
-      (w) => (!this.status() || w.status === this.status()) && matchesSearch(`${w.number} ${w.snapshot.customerName} ${w.snapshot.siteName} ${w.snapshot.siteAddress} ${w.snapshot.serviceName}`, this.q()),
+      (w) => (!this.status() || w.status === this.status()) && this.techMatch(w) && matchesSearch(`${w.number} ${w.snapshot.customerName} ${w.snapshot.siteName} ${w.snapshot.siteAddress} ${w.snapshot.serviceName}`, this.q()),
     ),
   );
 }

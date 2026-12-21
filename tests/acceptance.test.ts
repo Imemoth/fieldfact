@@ -325,3 +325,34 @@ describe('A-08 Lezárás, PDF, értesítés, előzmények', () => {
     expect((await adminDb.collection('workOrders').doc(w.id).get()).data()!.visitCount).toBe(2);
   });
 });
+
+describe('Kézi kiosztás foglalt időpontra (megerősítés után)', () => {
+  it('allowConflict nélkül CONFLICT, vele a munkaszervező ütközéssel is kioszthatja; távollétet nem ír felül', async () => {
+    const d = workday(17);
+    const w1 = await newPecsWorkOrder(dispatcher);
+    const w2 = await newPecsWorkOrder(dispatcher);
+    await dispatcher.call('scheduleVisit', { workOrderId: w1.id, technicianId: 'u-toth', start: at(d, '09:00') });
+    expect(await errorCode(dispatcher.call('scheduleVisit', { workOrderId: w2.id, technicianId: 'u-toth', start: at(d, '09:30') }))).toBe('CONFLICT');
+    const r = await dispatcher.call<{ start: number; technicianName: string }>('scheduleVisit', { workOrderId: w2.id, technicianId: 'u-toth', start: at(d, '09:30'), allowConflict: true });
+    expect(r.start).toBe(at(d, '09:30'));
+    await dispatcher.call('addAbsence', { uid: 'u-toth', start: at(d, '14:00'), end: at(d, '16:00'), reason: 'Orvos' });
+    const w3 = await newPecsWorkOrder(dispatcher);
+    expect(await errorCode(dispatcher.call('scheduleVisit', { workOrderId: w3.id, technicianId: 'u-toth', start: at(d, '14:00'), allowConflict: true }))).toBe('ABSENCE');
+  });
+});
+
+describe('Munkalap végleges törlése (admin)', () => {
+  it('munkaszervező nem törölhet; admin törli a munkalapot, a kiszállást és a foglalást is', async () => {
+    const d = workday(18);
+    const admin = await client(EMAIL.admin);
+    const w = await newPecsWorkOrder(dispatcher);
+    const r = await dispatcher.call<{ visitId: string }>('scheduleVisit', { workOrderId: w.id, technicianId: 'u-toth', start: at(d, '09:00') });
+    expect((await capacityOf('u-toth', d)).some((b) => b.visitId === r.visitId)).toBe(true);
+    expect(await errorCode(dispatcher.call('deleteWorkOrder', { id: w.id }))).toBe('PERMISSION_DENIED');
+    await admin.call('deleteWorkOrder', { id: w.id });
+    expect((await adminDb.collection('workOrders').doc(w.id).get()).exists).toBe(false);
+    expect((await adminDb.collection('visits').doc(r.visitId).get()).exists).toBe(false);
+    expect((await capacityOf('u-toth', d)).some((b) => b.visitId === r.visitId)).toBe(false);
+    expect(await errorCode(admin.call('deleteWorkOrder', { id: w.id }))).toBe('NOT_FOUND');
+  });
+});

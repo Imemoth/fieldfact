@@ -5,7 +5,7 @@
  */
 import { inviteStaff, updateStaff, resendInvite } from '../staff';
 import { saveTechnicianProfile, addAbsence, removeAbsence } from '../technicians';
-import { createWorkOrder, updateWorkOrder, cancelWorkOrder } from '../workOrders';
+import { createWorkOrder, updateWorkOrder, cancelWorkOrder, deleteWorkOrder } from '../workOrders';
 import { suggestSlots, scheduleVisit, cancelVisit } from '../scheduling';
 import { startVisit, completeVisit, getWorkOrderPdf } from '../fieldwork';
 import { runMinicrmSync, setMinicrmPairing } from '../minicrmSync';
@@ -21,6 +21,7 @@ export const NETLIFY_CALLABLES: Record<string, RunnableCallable> = {
   createWorkOrder,
   updateWorkOrder,
   cancelWorkOrder,
+  deleteWorkOrder,
   suggestSlots,
   scheduleVisit,
   cancelVisit,

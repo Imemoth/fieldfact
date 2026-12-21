@@ -103,10 +103,11 @@ export abstract class OperationsApi {
   abstract createWorkOrder(input: { siteId: string; serviceId: string; contactId: string; description: string }): Promise<{ id: string; number: string }>;
   abstract updateWorkOrder(input: { id: string; contactId?: string; description?: string }): Promise<void>;
   abstract cancelWorkOrder(id: string): Promise<void>;
+  abstract deleteWorkOrder(id: string): Promise<void>;
   abstract sendBookingLink(workOrderId: string): Promise<{ expiresAt: number }>;
   abstract revokeBookingLinks(workOrderId: string): Promise<void>;
   abstract suggestSlots(input: { workOrderId: string; fromDate?: string; days?: number; technicianId?: string }): Promise<{ slots: SuggestedSlotDto[]; explanation: string[]; fromDate: string; toDate: string }>;
-  abstract scheduleVisit(input: { workOrderId: string; technicianId: string; start: number }): Promise<{ start: number; end: number; technicianName: string; rescheduled: boolean }>;
+  abstract scheduleVisit(input: { workOrderId: string; technicianId: string; start: number; allowConflict?: boolean }): Promise<{ start: number; end: number; technicianName: string; rescheduled: boolean }>;
   abstract cancelVisit(workOrderId: string): Promise<void>;
   abstract startVisit(visitId: string): Promise<void>;
   abstract completeVisit(input: { visitId: string; workDone: string; customerNote: string; internalNote: string; outcome: VisitOutcome; followupReason?: string }): Promise<{ workOrderStatus: string }>;

@@ -1,10 +1,11 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { catchError, of, switchMap } from 'rxjs';
 import { VISIT_OUTCOME_LABELS, canPerform, formatDateTimeHu, type Contact, type DomainEvent, type Visit, type WorkOrder } from '@shared';
 import { CatalogRepository, CustomerRepository, OperationsApi, StaffRepository, VisitRepository, WorkOrderRepository } from '../../core/ports';
+import { SessionService } from '../../core/session.service';
 import { ToastService } from '../../core/toast.service';
 import { errorText } from '../../core/errors';
 import { UI, downloadBlob } from '../../ui/ui';
@@ -145,14 +146,14 @@ import { minicrmContactUrl } from '../../core/minicrm-links';
               </section>
             </div>
 
-            @if (canPerform(w.status, 'cancelVisit') || canPerform(w.status, 'cancelWorkOrder')) {
+            @if (canPerform(w.status, 'cancelVisit') || canPerform(w.status, 'cancelWorkOrder') || canDelete(w)) {
               <section class="ff-danger-zone mt-3" aria-labelledby="g-danger">
                 <h2 id="g-danger" class="ff-group-title"><i class="bi bi-exclamation-octagon" aria-hidden="true"></i>Veszélyes műveletek</h2>
                 @if (confirming(); as c) {
                   <div class="ff-danger-confirm" data-testid="danger-confirm">
-                    <p class="mb-2 fw-semibold">{{ c === 'visit' ? 'Biztosan lemondod a kiszállást? A kapcsolattartó értesítést kap, a munkalap újra ütemezésre vár.' : 'Biztosan visszavonod a munkalapot? Ezután nem ütemezhető, és nem vonható vissza.' }}</p>
+                    <p class="mb-2 fw-semibold">{{ c === 'visit' ? 'Biztosan lemondod a kiszállást? A munkalap újra ütemezésre vár.' : c === 'delete' ? deleteQuestion(w) : 'Biztosan visszavonod a munkalapot? Ezután nem ütemezhető, és nem vonható vissza.' }}</p>
                     <div class="d-flex flex-wrap gap-2">
-                      <button type="button" class="btn btn-danger" (click)="c === 'visit' ? cancelVisit() : cancelWorkOrder()" [disabled]="busy()">{{ c === 'visit' ? 'Igen, lemondom a kiszállást' : 'Igen, visszavonom a munkalapot' }}</button>
+                      <button type="button" class="btn btn-danger" (click)="c === 'visit' ? cancelVisit() : c === 'delete' ? deleteWorkOrder() : cancelWorkOrder()" [disabled]="busy()">{{ c === 'visit' ? 'Igen, lemondom a kiszállást' : c === 'delete' ? 'Igen, véglegesen törlöm' : 'Igen, visszavonom a munkalapot' }}</button>
                       <button type="button" class="btn btn-ff" (click)="confirming.set(null)">Mégse</button>
                     </div>
                   </div>
@@ -164,6 +165,9 @@ import { minicrmContactUrl } from '../../core/minicrm-links';
                     }
                     @if (canPerform(w.status, 'cancelWorkOrder')) {
                       <button type="button" class="btn btn-outline-danger" (click)="confirming.set('workOrder')" [disabled]="busy()">Munkalap visszavonása</button>
+                    }
+                    @if (canDelete(w)) {
+                      <button type="button" class="btn btn-outline-danger" (click)="confirming.set('delete')" [disabled]="busy()"><i class="bi bi-trash me-1" aria-hidden="true"></i>Munkalap törlése</button>
                     }
                   </div>
                 }
@@ -258,7 +262,18 @@ export class WorkOrderDetailPage {
     toObservable(computed(() => this.wo()?.customerId)).pipe(switchMap((cid) => (cid ? this.customers.contacts(cid) : of([] as Contact[])))),
     { initialValue: [] as Contact[] },
   );
-  protected readonly confirming = signal<'visit' | 'workOrder' | null>(null);
+  protected readonly confirming = signal<'visit' | 'workOrder' | 'delete' | null>(null);
+  private readonly session = inject(SessionService);
+  private readonly router = inject(Router);
+  /** Végleges törlés: csak admin, és nem folyamatban lévő munkánál. */
+  protected canDelete(w: WorkOrder): boolean {
+    return this.session.has('admin') && w.status !== 'in_progress';
+  }
+  protected deleteQuestion(w: WorkOrder): string {
+    return w.external
+      ? 'Biztosan véglegesen törlöd a munkalapot a kiszállásaival együtt? A MiniCRM-ben nem változik semmi, és a szinkron sem hozza vissza.'
+      : 'Biztosan véglegesen törlöd a munkalapot a kiszállásaival együtt? Ez nem vonható vissza.';
+  }
   /** Kiszállások (a tervezett kezdésnél) és események egy időrendi idővonalon. */
   protected readonly timeline = computed<TimelineItem[]>(() =>
     [
@@ -346,6 +361,14 @@ export class WorkOrderDetailPage {
     return this.run(async () => {
       await this.ops.cancelWorkOrder(this.id());
       this.toast.show('A munkalap visszavonva.');
+    });
+  }
+  deleteWorkOrder() {
+    this.confirming.set(null);
+    return this.run(async () => {
+      await this.ops.deleteWorkOrder(this.id());
+      this.toast.show('A munkalap törölve.');
+      await this.router.navigateByUrl('/munkalapok');
     });
   }
   saveEdit() {

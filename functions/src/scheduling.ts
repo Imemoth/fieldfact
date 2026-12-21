@@ -45,13 +45,14 @@ export const suggestSlots = callable<{ workOrderId: string; fromDate?: string; d
 });
 
 /** Kézi vagy ajánlásból választott foglalás / átütemezés (munkaszervező). */
-export const scheduleVisit = callable<{ workOrderId: string; technicianId: string; start: number }, BookResult>(async (req) => {
+export const scheduleVisit = callable<{ workOrderId: string; technicianId: string; start: number; allowConflict?: boolean }, BookResult>(async (req) => {
   const actor = await requireUser(req, 'dispatcher');
   const workOrderId = reqString(req.data?.workOrderId, 'munkalap', 128);
   const technicianId = reqString(req.data?.technicianId, 'technikus', 128);
   const start = reqNumber(req.data?.start, 'kezdés');
   const skillNames = await loadSkillNames();
-  return bookVisit({ workOrderId, technicianId, start, actor: userActor(actor), channel: 'dispatcher', skillNames });
+  const allowConflict = req.data?.allowConflict === true;
+  return bookVisit({ workOrderId, technicianId, start, actor: userActor(actor), channel: 'dispatcher', skillNames, allowConflict });
 });
 
 export const cancelVisit = callable<{ workOrderId: string }, { ok: true }>(async (req) => {

@@ -12,6 +12,8 @@ import {
   type LocalDate,
   type TechnicianProfile,
   type Visit,
+  visitConflicts,
+  describeVisitConflict,
 } from '@shared';
 
 /** Heti nézet (V11-05): technikus × nap, hétfői hétkezdettel. A napfejléc és az üres cella a napi nézetre, a kártya a munkalapra visz. */
@@ -41,8 +43,8 @@ import {
                 <td [class.off]="!worksOn(t, d)" [class.today]="d === today()">
                   <div class="ff-week-cell">
                     @for (v of cell(t.uid, d); track v.id) {
-                      <a class="ff-week-chip {{ v.status }}" [class.dim]="isDim(v)" [routerLink]="['/munkalapok', v.workOrderId]" [attr.aria-label]="label(v)" [title]="label(v)">
-                        <strong>{{ time(v.start) }}</strong> {{ v.snapshot.siteName }}
+                      <a class="ff-week-chip {{ v.status }}" [class.dim]="isDim(v)" [class.conflict]="conflicts().has(v.id)" [routerLink]="['/munkalapok', v.workOrderId]" [attr.aria-label]="label(v)" [title]="label(v)">
+                        @if (conflicts().has(v.id)) { <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i> }<strong>{{ time(v.start) }}</strong> {{ v.snapshot.siteName }}
                       </a>
                     }
                     <button type="button" class="ff-week-open" (click)="openDay.emit(d)" [attr.aria-label]="t.displayName + ', ' + dateLabel(d) + ': napi nézet'">
@@ -79,11 +81,12 @@ export class WeekViewComponent {
     return m;
   });
 
+  protected readonly conflicts = computed(() => visitConflicts(this.visits()));
   protected time = (d: Date) => formatTimeHu(d);
   protected weekday = (d: LocalDate) => formatWeekdayHu(d);
   protected dateLabel = (d: LocalDate) => formatLocalDateHu(d);
   protected label = (v: Visit) =>
-    `${v.workOrderNumber}, ${v.snapshot.siteName}, ${formatTimeHu(v.start)}–${formatTimeHu(v.end)}, ${v.technicianName}, ${VISIT_STATUS_LABELS[v.status]}${this.isDim(v) ? ', szűrésen kívüli helyszín' : ''}`;
+    `${v.workOrderNumber}, ${v.snapshot.siteName}, ${formatTimeHu(v.start)}–${formatTimeHu(v.end)}, ${v.technicianName}, ${VISIT_STATUS_LABELS[v.status]}${this.isDim(v) ? ', szűrésen kívüli helyszín' : ''}${this.conflicts().has(v.id) ? ', ' + describeVisitConflict(this.conflicts().get(v.id)!) : ''}`;
   protected isDim = (v: Visit) => {
     const a = this.areaPostalCodes();
     return !!a && !a.includes(v.postalCode);

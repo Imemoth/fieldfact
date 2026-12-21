@@ -36,7 +36,7 @@ type DragPayload = { kind: 'job'; job: WorkOrder } | { kind: 'visit'; visit: Vis
   imports: [RouterLink, DayTimelineComponent, WeekViewComponent, QueueComponent, AssignDialogComponent, ...UI],
   host: { '(document:keydown.escape)': 'onEscape()' },
   template: `
-    <div class="ff-dispatch" [class.queue-collapsed]="queueCollapsed()">
+    <div class="ff-dispatch" [class.queue-collapsed]="queueCollapsed() && !selectedVisit() && !selectedJob()">
       <div class="ff-page-head ff-dispatch-head">
         <h1 class="ff-page-title mb-0">Munkaszervezés</h1>
         <a routerLink="/munkalapok/uj" class="btn btn-mint"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Új munkalap</a>

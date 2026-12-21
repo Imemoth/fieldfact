@@ -194,6 +194,8 @@ export async function upsertJob(job: SyncedJob): Promise<{ action: ReturnType<ty
     const woRef = col.workOrders().doc(job.workOrderId);
     const woSnap = await tx.get(woRef);
     const wo = woSnap.data();
+    // A FieldFactben (adminként) törölt munkát nem hozzuk létre újra.
+    if (!wo && (await tx.get(col.minicrmDeleted().doc(job.workOrderId))).exists) return { action: 'unchanged' as const, warnings: [] };
     const action = planUpsert(wo ? { status: wo.status, hash: String(wo.external?.hash ?? '') } : null, job);
     if (action === 'unchanged' || action === 'locked') return { action, warnings: [] };
     const warnings: string[] = [];

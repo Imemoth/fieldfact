@@ -342,3 +342,53 @@ export function describeSlotFailure(code: SlotFailureCode, conflict?: Booking): 
 export function absenceConflicts(absence: { start: number; end: number }, bookings: Booking[]): Booking[] {
   return bookings.filter((b) => b.start - minutes(b.bufferMinutes) < absence.end && b.end + minutes(b.bufferMinutes) > absence.start);
 }
+
+/** Megjelenítéshez: egy kiszállás ütközése ugyanannak a technikusnak egy másik kiszállásával. */
+export interface VisitConflict {
+  /** overlap: az időpontok fedik egymást; travel: nem fedik, de az utazási idő nem fér közéjük. */
+  kind: 'overlap' | 'travel';
+  withIds: string[];
+}
+export interface ConflictCandidate {
+  id: string;
+  technicianId: string;
+  start: number | Date;
+  end: number | Date;
+  status: string;
+  travelBufferMinutes?: number;
+}
+/**
+ * Ütköző kiszállások (pl. tudatos, megerősített kézi kiosztás után). A visszavont és a lezárt
+ * kiszállások nem számítanak. Az eredmény: kiszállás-azonosító → ütközés.
+ */
+export function visitConflicts(visits: ConflictCandidate[]): Map<string, VisitConflict> {
+  const active = visits.filter((v) => v.status !== 'cancelled' && v.status !== 'completed');
+  const byTech = new Map<string, ConflictCandidate[]>();
+  for (const v of active) byTech.set(v.technicianId, [...(byTech.get(v.technicianId) ?? []), v]);
+  const out = new Map<string, VisitConflict>();
+  const add = (id: string, other: string, kind: VisitConflict['kind']) => {
+    const c = out.get(id) ?? { kind, withIds: [] };
+    if (kind === 'overlap') c.kind = 'overlap';
+    if (!c.withIds.includes(other)) c.withIds.push(other);
+    out.set(id, c);
+  };
+  for (const list of byTech.values()) {
+    const sorted = [...list].sort((a, b) => +a.start - +b.start);
+    for (let i = 0; i < sorted.length; i++) {
+      for (let j = i + 1; j < sorted.length; j++) {
+        const a = sorted[i];
+        const b = sorted[j];
+        const gap = requiredGapMs(a.travelBufferMinutes ?? 0, b.travelBufferMinutes ?? 0);
+        if (+b.start >= +a.end + gap) continue;
+        const kind = +b.start < +a.end ? 'overlap' : 'travel';
+        add(a.id, b.id, kind);
+        add(b.id, a.id, kind);
+      }
+    }
+  }
+  return out;
+}
+
+export function describeVisitConflict(c: VisitConflict): string {
+  return c.kind === 'overlap' ? 'Időpontütközés: egy másik kiszállással fedi egymást.' : 'Ütközés: a két kiszállás között nem fér bele az utazási idő.';
+}

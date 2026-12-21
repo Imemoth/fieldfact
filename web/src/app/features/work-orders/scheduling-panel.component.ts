@@ -21,7 +21,7 @@ import {
 } from '@shared';
 import { OperationsApi, type SuggestedSlotDto } from '../../core/ports';
 import { ToastService } from '../../core/toast.service';
-import { errorText } from '../../core/errors';
+import { errorText, toAppError } from '../../core/errors';
 import { UI } from '../../ui/ui';
 
 const TIMES = Array.from({ length: ((20 - 6) * 60) / SLOT_STEP_MINUTES + 1 }, (_, i) => {
@@ -138,11 +138,14 @@ const TIMES = Array.from({ length: ((20 - 6) * 60) / SLOT_STEP_MINUTES + 1 }, (_
             <button type="button" class="btn btn-mint w-100" (click)="manual()" [disabled]="busy() || !manualTech() || !manualDate">Kiosztás</button>
           </div>
         </div>
-        <ul class="small mt-3 mb-0 list-unstyled ff-eligibility" aria-label="Technikusok alkalmassága">
-          @for (t of evaluated(); track t.tech.uid) {
-            <li [class.ff-ineligible]="!t.eligible"><span aria-hidden="true">{{ t.eligible ? '✔' : '✖' }}</span> {{ t.tech.displayName }} – {{ t.eligible ? 'illetékes, minden kompetenciával' : t.reason }}</li>
-          }
-        </ul>
+        @if (conflictPending(); as cp) {
+          <div class="alert alert-warning mt-3 mb-0" role="alertdialog" aria-labelledby="conflict-title" data-testid="conflict-confirm">
+            <div id="conflict-title" class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Ez az időpont már foglalt</div>
+            <div class="small mb-2">{{ cp.message }} Biztosan kiosztod így is? A naptárban és a technikus Feladataim oldalán ütközésként jelenik meg.</div>
+            <button type="button" class="btn btn-sm btn-warning me-2" (click)="confirmConflict()" [disabled]="busy()">Igen, kiosztom ütközéssel</button>
+            <button type="button" class="btn btn-sm btn-ff" (click)="conflictPending.set(null)" [disabled]="busy()">Mégse</button>
+          </div>
+        }
       }
       @if (error()) { <div class="alert alert-danger mt-3 mb-0" role="alert">{{ error() }}</div> }
     </div>
@@ -169,6 +172,8 @@ export class SchedulingPanelComponent {
   protected readonly suggestTech = signal('');
   protected readonly manualTech = signal('');
   protected readonly selected = signal<SuggestedSlotDto | null>(null);
+  /** Kézi kiosztásnál foglalt időpont: megerősítés után ütközéssel is kiosztható. */
+  protected readonly conflictPending = signal<{ technicianId: string; start: number; message: string } | null>(null);
   private readonly searched = signal<{ from: string; to: string } | null>(null);
   protected manualDate: LocalDate = addDays(this.today, 1);
   protected manualTime = '09:00';
@@ -247,18 +252,30 @@ export class SchedulingPanelComponent {
   }
 
   manual() {
-    return this.book(this.manualTech(), zonedMs(this.manualDate, this.manualTime));
+    return this.book(this.manualTech(), zonedMs(this.manualDate, this.manualTime), { manual: true });
   }
 
-  async book(technicianId: string, start: number) {
+  confirmConflict() {
+    const cp = this.conflictPending();
+    if (cp) return this.book(cp.technicianId, cp.start, { manual: true, allowConflict: true });
+    return Promise.resolve();
+  }
+
+  async book(technicianId: string, start: number, opts: { manual?: boolean; allowConflict?: boolean } = {}) {
     this.busy.set(true);
     this.error.set(null);
+    this.conflictPending.set(null);
     try {
-      const r = await this.ops.scheduleVisit({ workOrderId: this.wo().id, technicianId, start });
+      const r = await this.ops.scheduleVisit({ workOrderId: this.wo().id, technicianId, start, ...(opts.allowConflict ? { allowConflict: true } : {}) });
       this.toast.show(`${r.rescheduled ? 'Átütemezve' : 'Lefoglalva'}: ${formatRangeHu(r.start, r.end)} – ${r.technicianName}`);
       this.slots.set([]);
       this.selected.set(null);
     } catch (e) {
+      const err = toAppError(e);
+      if (opts.manual && !opts.allowConflict && err.code === 'CONFLICT') {
+        this.conflictPending.set({ technicianId, start, message: err.message });
+        return;
+      }
       this.error.set(errorText(e));
       if (this.slots().length) await this.suggest();
     } finally {

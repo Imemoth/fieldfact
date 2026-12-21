@@ -194,3 +194,27 @@ describe('Távollét-ütközés', () => {
     expect(absenceConflicts({ start: at('11:30'), end: at('12:00') }, b)).toHaveLength(0);
   });
 });
+
+describe('visitConflicts', () => {
+  const h = (hh: number, mm = 0) => Date.UTC(2026, 11, 22, hh, mm);
+  const v = (id: string, tech: string, s: number, e: number, status = 'scheduled', buf = 30) => ({ id, technicianId: tech, start: s, end: e, status, travelBufferMinutes: buf });
+  it('átfedés, utazási idő hiánya, és ami nem ütközés', async () => {
+    const { visitConflicts, describeVisitConflict } = await import('../src/scheduling');
+    const m = visitConflicts([
+      v('a', 't1', h(9), h(11)),
+      v('b', 't1', h(10), h(12)), // fedi a-t
+      v('c', 't1', h(12, 15), h(13)), // b után 15 perc < 30 perc utazás
+      v('d', 't1', h(14), h(15)), // rendben
+      v('e', 't2', h(9), h(11)), // másik technikus
+      v('f', 't1', h(14, 30), h(15), 'cancelled'), // visszavont: nem számít
+    ]);
+    expect(m.get('a')).toEqual({ kind: 'overlap', withIds: ['b'] });
+    expect(m.get('b')!.kind).toBe('overlap');
+    expect(m.get('b')!.withIds.sort()).toEqual(['a', 'c']);
+    expect(m.get('c')).toEqual({ kind: 'travel', withIds: ['b'] });
+    expect(m.has('d')).toBe(false);
+    expect(m.has('e')).toBe(false);
+    expect(m.has('f')).toBe(false);
+    expect(describeVisitConflict(m.get('c')!)).toContain('utazási');
+  });
+});

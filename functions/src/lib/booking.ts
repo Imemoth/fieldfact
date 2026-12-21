@@ -37,6 +37,8 @@ export interface BookParams {
   /** Ügyféllinkes foglalásnál a nyers token (levélhez) – a hash-t a link azonosítja. */
   customerToken?: string;
   skillNames?: Record<string, string>;
+  /** Munkaszervező tudatosan, megerősítés után foglalt időpontra is kiosztja (ütközés engedve). */
+  allowConflict?: boolean;
   now?: number;
 }
 export interface BookResult {
@@ -138,7 +140,8 @@ export async function bookVisit(p: BookParams): Promise<BookResult> {
     if (p.technicianId) {
       const t = candidates[0];
       const check = checkAssignment(t, job, areas, p.start, bookingsOf(capById.get(capacityId(t.id, date))), opts, p.skillNames);
-      if (!check.ok) {
+      const overrideConflict = !check.ok && check.code === 'CONFLICT' && p.channel === 'dispatcher' && p.allowConflict === true;
+      if (!check.ok && !overrideConflict) {
         const code = (p.channel === 'customer' && check.code === 'CONFLICT' ? 'SLOT_TAKEN' : check.code) as ErrorCode;
         fail(code, check.message, { reason: check.code });
       }

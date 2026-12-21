@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { POSTAL_CODE_RE, type Area, type Service, type Skill } from '@shared';
@@ -10,7 +11,7 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
 
 @Component({
   selector: 'ff-settings-page',
-  imports: [FormsModule, PageHeaderComponent, ...UI],
+  imports: [FormsModule, NgTemplateOutlet, PageHeaderComponent, ...UI],
   template: `
     <div class="container ff-main">
       <ff-page-header title="Beállítások" description="Szolgáltatások, kompetenciák és területek – az ütemezés szabályai ezekből dolgoznak." />
@@ -30,10 +31,15 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
                       <td>{{ s.active ? 'igen' : 'nem' }}</td>
                       <td><button type="button" class="btn btn-sm btn-link" (click)="editService(s)">Szerkesztés</button></td>
                     </tr>
+                    @if (svc.id === s.id) {
+                      <tr class="ff-inline-edit"><td colspan="6"><div class="py-2"><ng-container [ngTemplateOutlet]="svcForm" /></div></td></tr>
+                    }
                   }
                 </tbody>
               </table>
             </div>
+            @if (!svc.id) { <ng-container [ngTemplateOutlet]="svcForm" /> }
+            <ng-template #svcForm>
             <h3 class="h6">{{ svc.id ? 'Szolgáltatás szerkesztése' : 'Új szolgáltatás' }}</h3>
             <div class="row g-2">
               <div class="col-12"><label class="form-label small" for="sv-name">Név</label><input id="sv-name" class="form-control" [(ngModel)]="svc.name" /></div>
@@ -49,6 +55,7 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
               <div class="col-12 d-flex gap-2"><button type="button" class="btn btn-sm btn-primary" (click)="saveService()" [disabled]="busy()">Mentés</button>
                 @if (svc.id) { <button type="button" class="btn btn-sm btn-outline-secondary" (click)="resetService()">Mégse</button> }</div>
             </div>
+            </ng-template>
           </div>
         </section>
         <section class="col-lg-6" aria-labelledby="area-title">
@@ -57,15 +64,19 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
             <ul class="list-unstyled">
               @for (a of areas(); track a.id) {
                 <li class="border-top py-2"><strong>{{ a.name }}</strong> <button type="button" class="btn btn-sm btn-link" (click)="editArea(a)">Szerkesztés</button>
-                  <div class="small ff-muted text-break">{{ a.postalCodes.join(', ') }}</div></li>
+                  <div class="small ff-muted text-break">{{ a.postalCodes.join(', ') }}</div>
+                  @if (area.id === a.id) { <div class="ff-inline-edit mt-2"><ng-container [ngTemplateOutlet]="areaForm" /></div> }</li>
               }
             </ul>
+            @if (!area.id) { <ng-container [ngTemplateOutlet]="areaForm" /> }
+            <ng-template #areaForm>
             <h3 class="h6">{{ area.id ? 'Terület szerkesztése' : 'Új terület' }}</h3>
             <label class="form-label small" for="ar-name">Név</label><input id="ar-name" class="form-control mb-2" [(ngModel)]="area.name" />
             <label class="form-label small" for="ar-codes">Irányítószámok (vesszővel vagy szóközzel elválasztva)</label>
             <textarea id="ar-codes" class="form-control mb-2" rows="2" [(ngModel)]="area.codes"></textarea>
             <div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-primary" (click)="saveArea()" [disabled]="busy()">Mentés</button>
               @if (area.id) { <button type="button" class="btn btn-sm btn-outline-secondary" (click)="area = { id: '', name: '', codes: '' }">Mégse</button> }</div>
+            </ng-template>
           </div>
           <div class="ff-card">
             <h2 class="h5">Kompetenciák</h2>

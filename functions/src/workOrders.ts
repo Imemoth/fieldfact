@@ -5,7 +5,8 @@ import { formatDateTimeHu } from '../../shared/src/time';
 import { callable, optString, reqString, requireUser } from './lib/callable';
 import { fail } from './lib/errors';
 import { addEvent, userActor } from './lib/events';
-import { FieldValue, col, db, msToTs } from './lib/firebase';
+import { FieldValue, capacityId, col, db, msToTs, tsToMs } from './lib/firebase';
+import { bookedMinutes } from '../../shared/src/scheduling';
 import { queueMail } from './lib/mail';
 import { manageUrl } from './lib/booking';
 import { hashToken, newToken } from './lib/tokens';
@@ -140,6 +141,46 @@ export const cancelWorkOrder = callable<{ id: string }, { ok: true }>(async (req
     doRevoke();
     tx.update(ref, { status: 'cancelled', bookingLinkExpiresAt: null, updatedAt: FieldValue.serverTimestamp() });
     addEvent(tx, { type: 'WORK_ORDER_CANCELLED', message: `Munkalap visszavonva: ${wo.number}`, actor: userActor(actor), workOrderId: id, siteId: wo.siteId, customerId: wo.customerId });
+  });
+  return { ok: true };
+});
+
+/**
+ * Munkalap végleges törlése (csak admin): a kiszállásai, foglalásai és foglalási linkjei is törlődnek.
+ * Folyamatban lévő terepi munka nem törölhető. A MiniCRM-ből jött munkát a szinkron sem hozza vissza.
+ */
+export const deleteWorkOrder = callable<{ id: string }, { ok: true }>(async (req) => {
+  const actor = await requireUser(req, 'admin');
+  const id = reqString(req.data?.id, 'munkalap', 128);
+  await db.runTransaction(async (tx) => {
+    const ref = col.workOrders().doc(id);
+    const wo = (await tx.get(ref)).data();
+    if (!wo) fail('NOT_FOUND');
+    if (wo.status === 'in_progress') fail('INVALID_STATE', 'Folyamatban lévő munka nem törölhető: előbb a terepen le kell zárni.');
+    const visits = await tx.get(col.visits().where('workOrderId', '==', id));
+    if (visits.docs.some((v) => v.data().status === 'in_progress')) fail('INVALID_STATE', 'Folyamatban lévő kiszállás nem törölhető.');
+    const links = await tx.get(col.bookingLinks().where('workOrderId', '==', id));
+    const capIds = [...new Set(visits.docs.map((v) => capacityId(String(v.data().technicianId), String(v.data().localDate))))];
+    const caps = capIds.length ? await tx.getAll(...capIds.map((c) => col.capacityDays().doc(c))) : [];
+    const visitIds = new Set(visits.docs.map((v) => v.id));
+    for (const c of caps) {
+      if (!c.exists) continue;
+      const raw = (c.data()!.bookings ?? []) as { visitId: string; start: FirebaseFirestore.Timestamp; end: FirebaseFirestore.Timestamp; bufferMinutes: number }[];
+      const rest = raw.filter((b) => !visitIds.has(b.visitId));
+      if (rest.length === raw.length) continue;
+      tx.update(c.ref, {
+        bookings: rest,
+        bookedMinutes: bookedMinutes(rest.map((b) => ({ visitId: b.visitId, start: tsToMs(b.start), end: tsToMs(b.end), bufferMinutes: b.bufferMinutes }))),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+    for (const v of visits.docs) tx.delete(v.ref);
+    for (const l of links.docs) tx.delete(l.ref);
+    if (wo.external?.source === 'minicrm') {
+      tx.set(col.minicrmDeleted().doc(id), { projectId: String(wo.external.projectId ?? ''), number: wo.number, deletedAt: FieldValue.serverTimestamp(), deletedBy: { uid: actor.uid, name: actor.name } });
+    }
+    tx.delete(ref);
+    addEvent(tx, { type: 'WORK_ORDER_DELETED', message: `Munkalap törölve: ${wo.number}`, actor: userActor(actor), workOrderId: id, siteId: wo.siteId, customerId: wo.customerId });
   });
   return { ok: true };
 });

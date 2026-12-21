@@ -62,6 +62,9 @@ export class FirebaseOperationsApi extends OperationsApi {
   async cancelWorkOrder(id: string) {
     await call('cancelWorkOrder', { id });
   }
+  async deleteWorkOrder(id: string) {
+    await call('deleteWorkOrder', { id });
+  }
   sendBookingLink(workOrderId: string) {
     return call<{ expiresAt: number }>('sendBookingLink', { workOrderId });
   }
@@ -71,7 +74,7 @@ export class FirebaseOperationsApi extends OperationsApi {
   suggestSlots(input: { workOrderId: string; fromDate?: string; days?: number; technicianId?: string }) {
     return call<{ slots: SuggestedSlotDto[]; explanation: string[]; fromDate: string; toDate: string }>('suggestSlots', input);
   }
-  scheduleVisit(input: { workOrderId: string; technicianId: string; start: number }) {
+  scheduleVisit(input: { workOrderId: string; technicianId: string; start: number; allowConflict?: boolean }) {
     return call<{ start: number; end: number; technicianName: string; rescheduled: boolean }>('scheduleVisit', input);
   }
   async cancelVisit(workOrderId: string) {

@@ -8,6 +8,8 @@ import {
   type LocalDate,
   type TechnicianProfile,
   type Visit,
+  visitConflicts,
+  describeVisitConflict,
 } from '@shared';
 import type { Density } from '../../../core/preferences';
 import { MonogramComponent } from '../../../shell/brand';
@@ -84,7 +86,7 @@ const STATUS_ICON: Record<string, string> = {
                   @if (e.bufSize > e.size) { <div class="ff-tl-buffer" [style]="place(e.bufPos, e.bufSize)" aria-hidden="true"></div> }
                 }
                 @for (e of r.events; track e.v.id) {
-                  <button type="button" class="ff-tl-ev st-{{ e.v.status }} sz-{{ e.sz }}" [class.dim]="e.dim" [class.selected]="selectedVisitId() === e.v.id" [class.movable]="e.movable"
+                  <button type="button" class="ff-tl-ev st-{{ e.v.status }} sz-{{ e.sz }}" [class.dim]="e.dim" [class.conflict]="!!e.conflict" [class.selected]="selectedVisitId() === e.v.id" [class.movable]="e.movable"
                           [style]="place(e.pos, e.size)" [attr.data-visit-id]="e.v.id" [attr.aria-label]="e.aria" [title]="e.aria"
                           (click)="$event.stopPropagation(); selectVisit.emit({ visit: e.v, el: $any($event.currentTarget) })"
                           (pointerdown)="onEvPointerDown($event, e.v, e.movable)">
@@ -93,6 +95,7 @@ const STATUS_ICON: Record<string, string> = {
                     <span class="ff-tl-ev-sub text-truncate"><span class="ff-tl-ev-status">{{ e.statusLabel }}</span> · {{ e.v.snapshot.serviceName }}</span>
                     <span class="ff-tl-ev-no text-truncate">{{ e.v.workOrderNumber }}</span>
                     @if (e.dim) { <span class="ff-tl-ev-other">más terület</span> }
+                    @if (e.conflict) { <span class="ff-tl-ev-conflict" data-testid="visit-conflict"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> ütközés</span> }
                   </button>
                 }
                 @if (ghost(); as g) {
@@ -165,6 +168,7 @@ export class DayTimelineComponent {
     const byTech = new Map<string, Visit[]>();
     for (const v of this.dayVisits()) byTech.set(v.technicianId, [...(byTech.get(v.technicianId) ?? []), v]);
     const now = this.now();
+    const conflicts = visitConflicts(this.dayVisits());
     return this.technicians().map((tech) => {
       const vs = (byTech.get(tech.uid) ?? []).sort((a, b) => +a.start - +b.start);
       const absences = (tech.absences ?? [])
@@ -190,8 +194,11 @@ export class DayTimelineComponent {
           const dim = !!area && !area.includes(v.postalCode);
           const time = `${formatTimeHu(v.start)}–${formatTimeHu(v.end)}`;
           const statusLabel = VISIT_STATUS_LABELS[v.status];
+          const conflict = conflicts.get(v.id) ?? null;
           return {
             v,
+            conflict,
+            conflictText: conflict ? describeVisitConflict(conflict) : '',
             pos: s.pos(+v.start),
             size: s.size(+v.start, +v.end),
             bufPos: s.pos(+v.start - b),
@@ -205,7 +212,7 @@ export class DayTimelineComponent {
             icon: STATUS_ICON[v.status] ?? 'bi-circle',
             movable: v.status === 'scheduled' && +v.start > now,
             // A V1 E2E ezt a formát keresi: „szám, objektum, kezdés–vég, technikus”.
-            aria: `${v.workOrderNumber}, ${v.snapshot.siteName}, ${time}, ${v.technicianName}, ${statusLabel}, ${v.snapshot.serviceName}${dim ? ', szűrésen kívüli helyszín' : ''}`,
+            aria: `${v.workOrderNumber}, ${v.snapshot.siteName}, ${time}, ${v.technicianName}, ${statusLabel}, ${v.snapshot.serviceName}${dim ? ', szűrésen kívüli helyszín' : ''}${conflict ? ', ' + describeVisitConflict(conflict) : ''}`,
           };
         }),
       };

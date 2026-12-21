@@ -42,7 +42,8 @@ test('MiniCRM: admin párosít, szinkronizál; a munkalap MiniCRM-jelöléssel, 
   await expect(page.getByText('Kovács Kristóf párosítva: MiniCRM #149663')).toBeVisible();
 
   await page.getByRole('button', { name: 'Szinkron most' }).click();
-  await expect(page.getByText(/Szinkron kész: 2 új, 0 frissült, 0 visszavonva\./)).toBeVisible();
+  // 3: két terepi teendő + a teendő nélküli (Számlázandó típusú) munkalap kiosztatlanként (315ef15)
+  await expect(page.getByText(/Szinkron kész: 3 új, 0 frissült, 0 visszavonva\./)).toBeVisible();
   await expect(page.locator('.ff-callout').filter({ hasText: 'Párosításra vár:' })).toContainText('#999999');
   await expect(page.locator('tbody tr').first()).toContainText('Kézi');
   await page.screenshot({ path: `${SHOTS}/minicrm-01-szinkron-oldal.png`, fullPage: true });
