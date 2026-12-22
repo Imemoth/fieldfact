@@ -48,7 +48,7 @@ export function fakeGeoOf(text: string): { lat: number; lng: number } | null {
 }
 
 function fakeOrs(req: import('node:http').IncomingMessage, url: URL, send: (status: number, body: unknown) => void) {
-  if (url.pathname === '/geocode/search') {
+  if (url.pathname === '/pelias/v1/search') {
     if (url.searchParams.get('api_key') !== FAKE_ORS_KEY) return send(403, { error: 'Access to this API has been disallowed' });
     const g = fakeGeoOf(url.searchParams.get('text') ?? '');
     return send(200, { features: g ? [{ geometry: { type: 'Point', coordinates: [g.lng, g.lat] }, properties: { label: url.searchParams.get('text'), confidence: 0.9 } }] : [] });
@@ -85,7 +85,7 @@ export function startFakeMiniCrm(state: FakeState, port = 9988): Promise<Server>
       res.end(JSON.stringify(body));
     };
     // Hamis openrouteservice (menetidős segéd): címkeresés + autós mátrix, determinisztikus koordinátákkal.
-    if (url.pathname === '/geocode/search' || url.pathname === '/v2/matrix/driving-car') return fakeOrs(req, url, send);
+    if (url.pathname === '/pelias/v1/search' || url.pathname === '/openrouteservice/v2/matrix/driving-car') return fakeOrs(req, url, send);
     if (req.method !== 'GET') return send(405, { error: 'Csak olvasás' });
     if (req.headers.authorization !== expected) return send(401, { error: 'Unauthorized' });
     const parts = url.pathname.replace(/^\/Api\/R3\//, '').split('/');

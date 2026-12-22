@@ -123,7 +123,7 @@ Ellenőrzés helyben: a zip-it-and-ship-it csomagot `node --no-experimental-requ
 
 ## Menetidő, koordináták, térkép
 
-- Címkeresés és menetidő: openrouteservice (`ORS_API_KEY`), ingyenes keret kb. 1000 címkeresés/nap. A helyszínek
+- Címkeresés és menetidő: openrouteservice (`ORS_API_KEY`), ingyenes keret kb. 1000 címkeresés/nap. Cím: `https://api.heigit.org` (címkeresés `/pelias/v1/search`, mátrix `/openrouteservice/v2/matrix/driving-car`); a régi `api.openrouteservice.org` 2026 novemberében megszűnt, a kulcs ugyanaz. A helyszínek
   koordinátáit a teljes szinkron a maradék idejében, illetve a MiniCRM szinkron oldal „Hiányzók feldolgozása” gombja
   (háttérfüggvény, `task: geocode`) tölti ki. Kézi javítás: objektum adatlap → Helymeghatározás.
 - A menetidők 30 napig a Firestore `travelCache` gyűjteményében maradnak; a Térkép adatait a `mapCache/active`

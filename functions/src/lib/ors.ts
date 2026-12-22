@@ -1,6 +1,8 @@
 /**
  * openrouteservice kliens (menetidős kiosztási segéd): címkeresés és autós menetidő-mátrix.
  * Kulcs: ORS_API_KEY (Netlify-változó). ORS_BASE_URL csak tesztben (hamis szerver).
+ * 2026 novemberétől csak az api.heigit.org cím él: címkeresés /pelias/v1, menetidő /openrouteservice/v2
+ * (https://ask.openrouteservice.org/t/deprecating-api-openrouteservice-org-in-favour-of-api-heigit-org/7912); a kulcs ugyanaz.
  * Hibánál null-t ad: a hívó menetidő nélkül, a mostani módon működik tovább.
  */
 import type { GeoPoint } from '../../../shared/src/travel';
@@ -8,7 +10,7 @@ import type { GeoPoint } from '../../../shared/src/travel';
 export function orsConfig() {
   return {
     apiKey: process.env.ORS_API_KEY ?? '',
-    baseUrl: (process.env.ORS_BASE_URL ?? 'https://api.openrouteservice.org').replace(/\/$/, ''),
+    baseUrl: (process.env.ORS_BASE_URL ?? 'https://api.heigit.org').replace(/\/$/, ''),
   };
 }
 export const orsEnabled = () => !!orsConfig().apiKey;
@@ -26,7 +28,7 @@ export async function geocode(text: string, opts: { layers?: string } = {}): Pro
   if (!apiKey) throw new Error('ORS_API_KEY nincs beállítva.');
   const q = new URLSearchParams({ api_key: apiKey, text, 'boundary.country': 'HU', size: '1' });
   if (opts.layers) q.set('layers', opts.layers);
-  const res = await fetch(`${baseUrl}/geocode/search?${q}`, { signal: AbortSignal.timeout(8000) });
+  const res = await fetch(`${baseUrl}/pelias/v1/search?${q}`, { signal: AbortSignal.timeout(8000) });
   if (res.status === 429) throw new Error('ORS: túl sok kérés (429).');
   if (!res.ok) throw new Error(`ORS geocode HTTP ${res.status}`);
   const j = (await res.json()) as { features?: { geometry?: { coordinates?: [number, number] }; properties?: { label?: string; confidence?: number } }[] };
@@ -42,7 +44,7 @@ export async function durationsTo(sources: GeoPoint[], dest: GeoPoint): Promise<
   if (!apiKey) throw new Error('ORS_API_KEY nincs beállítva.');
   if (!sources.length) return [];
   const locations = [...sources, dest].map((p) => [p.lng, p.lat]);
-  const res = await fetch(`${baseUrl}/v2/matrix/driving-car`, {
+  const res = await fetch(`${baseUrl}/openrouteservice/v2/matrix/driving-car`, {
     method: 'POST',
     headers: { Authorization: apiKey, 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ locations, sources: sources.map((_, i) => i), destinations: [sources.length], metrics: ['duration'] }),
