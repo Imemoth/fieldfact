@@ -138,7 +138,8 @@ export function estimateSeconds(a: GeoPoint, b: GeoPoint): number {
 export function geocodeQuery(site: { postalCode?: string; city?: string; street?: string }): string {
   // „Gulner Gyula u.2” → „Gulner Gyula utca 2”: a címkereső a rövidítést nem ismeri fel.
   const street = String(site.street ?? '').replace(/(\s)u\.\s*(?=\d|$)/i, '$1utca ').replace(/(\s)krt\.\s*(?=\d|$)/i, '$1körút ').trim();
-  return [[site.postalCode, site.city].filter(Boolean).join(' '), street].filter(Boolean).join(', ').trim();
+  const city = String(site.city ?? '').replace(/^bp\.?$/i, 'Budapest');
+  return [[site.postalCode, city].filter(Boolean).join(' '), street].filter(Boolean).join(', ').trim();
 }
 
 /** A budapesti kerületek közelítő középpontja (I–XXIII.). */

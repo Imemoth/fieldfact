@@ -57,7 +57,8 @@ export function needsGeocode(d: Record<string, unknown>): boolean {
 export async function geocodeSite(ref: DocumentReference, d: Record<string, unknown>): Promise<GeoPoint | null> {
   const query = geocodeQuery(d as { postalCode?: string; city?: string; street?: string });
   if (!query) return null;
-  let hit = await geocode(query);
+  // Csak cím jellegű találat: név szerint egyező intézményt, céget nem fogadunk el.
+  let hit = await geocode(query, { layers: 'address,street,postalcode,locality,localadmin' });
   // Ha az utca nem található, legalább a település (irányítószám + város) koordinátája.
   if (!hit && (d.postalCode || d.city)) hit = await geocode([d.postalCode, d.city].filter(Boolean).join(' '), { layers: 'locality,postalcode,localadmin' });
   // Budapesten a város közepe 10+ km-t tévedhet: utca híján az irányítószám szerinti kerület közepe a jobb közelítés.

@@ -65,6 +65,7 @@ describe('menetidő: segédfüggvények', () => {
     expect(geocodeQuery({ postalCode: '7621', city: 'Pécs', street: 'Papnövelde utca 1' })).toBe('7621 Pécs, Papnövelde utca 1');
     expect(geocodeQuery({ postalCode: '', city: '', street: '' })).toBe('');
     expect(geocodeQuery({ postalCode: '1183', city: 'Budapest', street: 'Minta Géza u.2' })).toBe('1183 Budapest, Minta Géza utca 2');
+    expect(geocodeQuery({ postalCode: '1096', city: 'Bp', street: 'Minta utca 25.' })).toBe('1096 Budapest, Minta utca 25.');
     expect(geocodeQuery({ postalCode: '1183', city: 'Budapest', street: 'Minta krt. 12/b' })).toBe('1183 Budapest, Minta körút 12/b');
   });
 
