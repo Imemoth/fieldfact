@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
-import { WORK_ORDER_STATUS_LABELS, matchesSearch, type WorkOrder, type WorkOrderStatus } from '@shared';
+import { WORK_ORDER_STATUS_LABELS, externalSearchText, matchesSearch, type WorkOrder, type WorkOrderStatus } from '@shared';
 import { WorkOrderRepository } from '../../core/ports';
 import { errorText } from '../../core/errors';
 import { UI, pageOf } from '../../ui/ui';
@@ -20,7 +20,7 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
       <div class="ff-card ff-filterbar mb-3 d-flex flex-wrap gap-2">
         <div class="flex-grow-1">
           <label class="visually-hidden" for="q">Keresés</label>
-          <input id="q" class="form-control" placeholder="Keresés sorszámra, ügyfélre, objektumra…" [ngModel]="q()" (ngModelChange)="q.set($event); page.set(0)" />
+          <input id="q" class="form-control" placeholder="Keresés sorszámra, MiniCRM-számra, ügyfélre, címre…" [ngModel]="q()" (ngModelChange)="q.set($event); page.set(0)" />
         </div>
         <div>
           <label class="visually-hidden" for="st">Állapot</label>
@@ -97,7 +97,7 @@ export class WorkOrderListPage {
   };
   protected readonly filtered = computed(() =>
     (this.all() ?? []).filter(
-      (w) => (!this.status() || w.status === this.status()) && this.techMatch(w) && matchesSearch(`${w.number} ${w.snapshot.customerName} ${w.snapshot.siteName} ${w.snapshot.siteAddress} ${w.snapshot.serviceName}`, this.q()),
+      (w) => (!this.status() || w.status === this.status()) && this.techMatch(w) && matchesSearch(`${w.number} ${w.snapshot.customerName} ${w.snapshot.siteName} ${w.snapshot.siteAddress} ${w.snapshot.serviceName} ${externalSearchText(w)}`, this.q()),
     ),
   );
 }

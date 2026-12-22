@@ -1,7 +1,7 @@
 import { Component, ElementRef, computed, inject, signal, type OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
 import { combineLatest, type Subscription } from 'rxjs';
-import { matchesSearch, type Customer, type Site, type WorkOrder } from '@shared';
+import { externalSearchText, matchesSearch, type Customer, type Site, type WorkOrder } from '@shared';
 import { CustomerRepository, WorkOrderRepository } from '../core/ports';
 
 interface Hit {
@@ -59,7 +59,7 @@ export class GlobalSearchComponent implements OnDestroy {
     const d = this.data();
     if (!d || q.length < 2) return [];
     const wos = d.wos
-      .filter((w) => matchesSearch(`${w.number} ${w.snapshot.siteName} ${w.snapshot.customerName} ${w.snapshot.serviceName}`, q))
+      .filter((w) => matchesSearch(`${w.number} ${w.snapshot.siteName} ${w.snapshot.customerName} ${w.snapshot.serviceName} ${externalSearchText(w)}`, q))
       .slice(0, 6)
       .map<Hit>((w) => ({ group: 'Munkalapok', label: w.number, sub: `${w.snapshot.siteName} · ${w.snapshot.serviceName}`, url: ['/munkalapok', w.id], icon: 'bi-file-earmark-text' }));
     const sites = d.sites

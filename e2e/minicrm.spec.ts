@@ -53,6 +53,10 @@ test('MiniCRM: admin párosít, szinkronizál; a munkalap MiniCRM-jelöléssel, 
   const dp = await d.newPage();
   await login(dp, USERS.dispatcher);
   await dp.goto('/munkalapok');
+  for (const q of ['900001', '#Project-71/900001']) {
+    await dp.getByLabel('Keresés').fill(q);
+    await expect(dp.locator('tbody tr')).toHaveCount(1);
+  }
   await dp.getByLabel('Keresés').fill('Minta utca');
   await dp.getByRole('row').filter({ hasText: 'Belaz 170001' }).getByRole('link').click();
   await expect(dp.getByText('MiniCRM · #900001')).toBeVisible();
