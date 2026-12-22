@@ -27,6 +27,7 @@ delete process.env.MAIL_ENABLED;
 type Entrypoints = typeof import('../functions/src/netlify/entrypoints');
 let ep: Entrypoints;
 let forEachLimited: typeof import('../functions/src/minicrmSync').forEachLimited;
+let orderTargets: typeof import('../functions/src/minicrmSync').orderTargets;
 let apiServer: Server;
 let bgServer: Server;
 let crm: Server;
@@ -86,7 +87,7 @@ beforeAll(async () => {
   });
   process.env.MINICRM_BACKGROUND_URL = `http://127.0.0.1:${port(bgServer)}/.netlify/functions/minicrm-sync-background`;
   ep = await import('../functions/src/netlify/entrypoints');
-  ({ forEachLimited } = await import('../functions/src/minicrmSync'));
+  ({ forEachLimited, orderTargets } = await import('../functions/src/minicrmSync'));
   apiServer = await serve(async (req, path) => {
     if (path.startsWith('/api/')) return ep.apiHandler(req, path.slice(5));
     if (path === '/minicrm/webhook') return ep.webhookHandler(req);
@@ -215,5 +216,15 @@ describe('Netlify: MiniCRM', () => {
     expect(seen.length + skipped).toBe(6);
     expect(skipped).toBeGreaterThan(0);
     expect(await forEachLimited([1, 2, 3], 4, Number.POSITIVE_INFINITY, async () => {})).toBe(0);
+  });
+
+  it('teljes futás sorrendje: új adatlapok előre, utána a legrégebben ellenőrzöttek (körforgás)', () => {
+    const t = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id }));
+    // a, b: már átvett; c: munka nélküli, rég ellenőrzött; d: soha nem ellenőrzött, át nem vett; e: friss.
+    const known = new Set(['a', 'b', 'e']);
+    const checked = { a: 3000, b: 1000, c: 2000, e: 5000 };
+    expect(orderTargets(t, known, checked).map((x) => x.id)).toEqual(['d', 'b', 'c', 'a', 'e']);
+    // Ellenőrzési adat nélkül a régi viselkedés: az át nem vettek előre.
+    expect(orderTargets(['a', 'c', 'b', 'd'].map((id) => ({ id })), new Set(['a', 'b']), {}).map((x) => x.id)).toEqual(['c', 'd', 'a', 'b']);
   });
 });

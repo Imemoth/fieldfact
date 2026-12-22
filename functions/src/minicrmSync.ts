@@ -449,6 +449,17 @@ export interface RunOptions {
 }
 
 /** Korlátozott párhuzamosságú feldolgozás; a határidő után nem indít új elemet. */
+/** A teljes futás ellenőrzési sorrendjének tárolója (adatlap-azonosító → utolsó ellenőrzés, ms). */
+const checkedRef = () => db.collection('syncState').doc('minicrmChecked');
+
+/**
+ * A teljes futás célpontjainak sorrendje (helyben rendez): előbb a soha nem ellenőrzött adatlapok
+ * (közülük a még át nem vettek), utána a legrégebben ellenőrzöttek.
+ */
+export function orderTargets<T extends { id: string }>(targets: T[], known: Set<string>, checked: Record<string, number>): T[] {
+  return targets.sort((a, b) => (checked[a.id] ?? 0) - (checked[b.id] ?? 0) || Number(known.has(a.id)) - Number(known.has(b.id)));
+}
+
 export async function forEachLimited<T>(items: T[], limit: number, deadline: number, fn: (item: T) => Promise<void>): Promise<number> {
   let next = 0;
   let skipped = 0;
@@ -475,6 +486,7 @@ export async function runMinicrmSyncOnce(opts: RunOptions): Promise<SyncSummary 
   const deadline = opts.budgetMs ? startedAt + opts.budgetMs : Number.POSITIVE_INFINITY;
   const leaseMs = opts.budgetMs ? opts.budgetMs + 2 * 60_000 : LEASE_MS;
   if (full && !(await acquireLease(opts.trigger, leaseMs))) return { ...summary, runId: '', skipped: true };
+  let checked: Record<string, number> | null = null;
   try {
     const api = opts.api ?? miniCrmClient(cfg);
     const ctx: Ctx = { api, techByMinicrmId: await loadPairings(), contacts: new Map(), summary, baseUrl: cfg.baseUrl, systemId: cfg.systemId };
@@ -492,19 +504,35 @@ export async function runMinicrmSyncOnce(opts: RunOptions): Promise<SyncSummary 
       // Egy futás időkerete nem mindig elég az összesre: előbb a még át nem vett adatlapok jönnek,
       // így az egymást követő futások folytatják a betöltést (a MiniCRM-hívások száma korlátozott).
       const known = new Set(synced.map((e) => String(e.data.external.projectId)));
-      targets.sort((a, b) => Number(known.has(a.id)) - Number(known.has(b.id)));
+      // Körforgás: a soha nem ellenőrzött adatlapok előre, utána a legrégebben ellenőrzöttek. Enélkül a munka
+      // nélküli (terepi teendő nélküli) adatlapok minden futásban elöl maradnának, és a többire nem jutna idő.
+      checked = ((await checkedRef().get()).data()?.items ?? {}) as Record<string, number>;
+      orderTargets(targets, known, checked);
       // Egy adatlap csak egyszer (a lista lapozása átfedhet, és a „kikerült” lista is tartalmazhatja).
       const seen = new Set<string>();
       const unique = targets.filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true)));
       targets.splice(0, targets.length, ...unique);
     }
+    const done: string[] = [];
     const skipped = await forEachLimited(targets, opts.concurrency ?? 1, deadline, async (t) => {
       try {
         await syncProject(ctx, t.id, t.statusId, t.data);
+        done.push(t.id);
       } catch (e) {
         summary.errors.push(`Munkalap #${t.id}: ${(e as Error).message}`);
       }
     });
+    if (checked) {
+      try {
+        const live = new Set(targets.map((t) => t.id));
+        const items: Record<string, number> = Object.fromEntries(Object.entries(checked).filter(([id]) => live.has(id)));
+        const now = Date.now();
+        for (const id of done) items[id] = now;
+        await checkedRef().set({ items, updatedAt: FieldValue.serverTimestamp() });
+      } catch (e) {
+        summary.warnings.push(`Ellenőrzési sorrend mentése sikertelen: ${(e as Error).message}`);
+      }
+    }
     if (skipped) summary.errors.push(`Lejárt az időkeret: ${skipped} adatlap kimaradt, a következő futás pótolja.`);
   } catch (e) {
     summary.errors.push((e as Error).message);
