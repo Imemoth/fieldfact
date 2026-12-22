@@ -151,6 +151,8 @@ export async function bookVisit(p: BookParams): Promise<BookResult> {
         start: msToTs(p.start),
         end: msToTs(end),
         localDate: date,
+        // Kézzel áttett időpont: a MiniCRM-szinkron nem írja felül, amíg ott nem változik az időpont.
+        source: null,
         updatedAt: FieldValue.serverTimestamp(),
       });
     } else {

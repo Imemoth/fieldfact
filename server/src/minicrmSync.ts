@@ -179,6 +179,13 @@ async function syncProject(ctx: Ctx, projectId: string, statusId: string, given?
       const job = mapProjectWithoutTodo({ ...project, Id: projectId }, mapCtx);
       if (job) jobs.push(job);
     }
+    // A FieldFactben felvett időpont nem vész el, ha a MiniCRM-teendő lezárul vagy cserélődik: a munka megmarad,
+    // amíg a MiniCRM nem ad konkrét időpontot és technikust. Ugyanarra a munkára addig nem készül második munkarendelés.
+    const jobIds = new Set(jobs.map((j) => j.workOrderId));
+    const planned = jobs.some((j) => j.schedule && j.technician);
+    const booked = planned ? [] : await manuallyBooked(existing.docs.filter((d) => !jobIds.has(d.id)));
+    for (const id of booked) keep.add(id);
+    if (booked.length && jobs.length === 1 && !existing.docs.some((d) => d.id === jobs[0].workOrderId && d.data().status === 'scheduled')) jobs.length = 0;
     for (const job of jobs) {
       keep.add(job.workOrderId);
       if (!job.technician && job.minicrmUserId) {
@@ -205,6 +212,18 @@ async function syncProject(ctx: Ctx, projectId: string, statusId: string, given?
       ctx.summary.warnings.push(`${d.data().number}: a MiniCRM-ben lezárult, de a terepen folyamatban van – nem módosítva.`);
     }
   }
+}
+
+/** A FieldFactben (nem a szinkronból) kapott, még érvényes időpontú munkák. */
+async function manuallyBooked(docs: { id: string; data(): Record<string, any> }[]): Promise<string[]> {
+  const out: string[] = [];
+  for (const d of docs) {
+    const w = d.data();
+    if (w.status !== 'scheduled' || !w.activeVisitId) continue;
+    const v = (await col.visits().doc(w.activeVisitId).get()).data();
+    if (v?.status === 'scheduled' && v.source !== SOURCE) out.push(d.id);
+  }
+  return out;
 }
 
 /** A befejezett adatlap melyik munkája készült el: a nyitott, különben a teendő lezárásakor visszavont, végül a teendő nélküli. */
@@ -370,6 +389,9 @@ export async function upsertJob(job: SyncedJob): Promise<{ action: ReturnType<ty
     );
 
     const snapshot = snapshotOf(job);
+    // A MiniCRM szerinti időpont és technikus. A FieldFactben felvett vagy áttett időpontot csak ennek változása írja felül.
+    const plan = job.schedule && job.technician ? `${job.schedule.start}-${job.schedule.end}-${job.technician.id}` : '';
+    const keepManual = !!ov && ov.source !== SOURCE && (!plan || plan === String(wo?.external?.plan ?? plan));
     const external = {
       source: SOURCE,
       projectId: job.projectId,
@@ -379,6 +401,7 @@ export async function upsertJob(job: SyncedJob): Promise<{ action: ReturnType<ty
       deadlineDate: job.deadlineDate,
       url: projectUrl(minicrmConfig().baseUrl, minicrmConfig().systemId, job.projectId),
       hash: job.hash,
+      plan,
       syncedAt: now,
     };
     const base = {
@@ -404,13 +427,17 @@ export async function upsertJob(job: SyncedJob): Promise<{ action: ReturnType<ty
     const visitRef = oldVisit ? oldVisit.ref : col.visits().doc();
     let woState: Record<string, unknown>;
     let eventMsg: string;
-    if (job.schedule && job.technician) {
+    if (keepManual && ov) {
+      tx.update(visitRef, { postalCode: job.site.postalCode, snapshot, updatedAt: now });
+      woState = {};
+      eventMsg = `a FieldFactben felvett időpont megmaradt (${formatRangeHu(tsToMs(ov.start), tsToMs(ov.end))}, technikus: ${ov.technicianName})`;
+    } else if (job.schedule && job.technician) {
       const t = job.technician;
       const { start, end } = job.schedule;
       const others = booked.filter((b) => b.visitId !== visitRef.id);
       if (others.some((b) => b.start < end && start < b.end)) warnings.push(`${number}: ütközés ${t.name} naptárában (${formatRangeHu(start, end)}) – a MiniCRM szerinti időpont megtartva.`);
       if (oldVisit) {
-        tx.update(visitRef, { technicianId: t.id, technicianName: t.name, start: msToTs(start), end: msToTs(end), localDate: newDate, travelBufferMinutes: job.service.travelBufferMinutes, postalCode: job.site.postalCode, snapshot, updatedAt: now });
+        tx.update(visitRef, { technicianId: t.id, technicianName: t.name, source: SOURCE, start: msToTs(start), end: msToTs(end), localDate: newDate, travelBufferMinutes: job.service.travelBufferMinutes, postalCode: job.site.postalCode, snapshot, updatedAt: now });
       } else {
         const previousVisits = (prevVisits?.docs ?? [])
           .map((d) => d.data())
@@ -494,7 +521,7 @@ export async function upsertJob(job: SyncedJob): Promise<{ action: ReturnType<ty
       workOrderId: job.workOrderId,
       siteId: job.site.id,
       customerId: job.customer.id,
-      visitId: job.schedule && job.technician ? visitRef.id : undefined,
+      visitId: keepManual || (job.schedule && job.technician) ? visitRef.id : undefined,
     });
     return { action, warnings };
   });

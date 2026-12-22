@@ -231,6 +231,45 @@ describe('MiniCRM szinkron', () => {
     state.projects.delete('900022');
   });
 
+  it('a FieldFactben felvett időpontot a szinkron megtartja, amíg a MiniCRM nem ad újat', async () => {
+    const add = (id: string, todos: unknown[]) => state.projects.set(id, { ...structuredClone(state.projects.get('900001')!), Id: id, StatusId: '3615', AMunkaAllapota: '', todos } as never);
+    const todo = (Id: string, time: string) => ({ Id, Status: 'Open', Deadline: `${day} ${time}`, UserId: '149663', Type: '1049', Duration: '60', Comment: '' });
+    const free = workday(6);
+    const visitOf = async (p: string, t: string) => {
+      const w = (await wo(p, t))!;
+      return w.activeVisitId ? (await adminDb.collection('visits').doc(w.activeVisitId).get()).data()! : null;
+    };
+    add('900030', []);
+    add('900031', [todo('7000031', '16:00:00')]);
+    await sync();
+    // kiosztatlan munka kézi időpontja; MiniCRM-időpont kézi áttétele
+    await dispatcher.call('scheduleVisit', { workOrderId: workOrderDocId('900030', '0'), technicianId: 'u-toth', start: zonedMs(free, '09:00') });
+    await dispatcher.call('scheduleVisit', { workOrderId: workOrderDocId('900031', '7000031'), technicianId: 'u-toth', start: zonedMs(free, '12:00') });
+    for (const id of ['900030', '900031']) state.projects.get(id)!.IngatlanCime = '7621 Pécs, Új utca 5';
+    await sync();
+    for (const [p, t, time] of [['900030', '0', '09:00'], ['900031', '7000031', '12:00']]) {
+      expect((await wo(p, t))!).toMatchObject({ status: 'scheduled', activeTechnicianId: 'u-toth' });
+      const v = (await visitOf(p, t))!;
+      expect(v.status).toBe('scheduled');
+      expect(v.start.getTime()).toBe(zonedMs(free, time));
+      expect(v.snapshot.siteAddress).toContain('Új utca 5');
+    }
+    // csak határnapos teendő: a kézi időpont marad, nincs második munka
+    state.projects.get('900030')!.todos = [todo('7000030', '23:59:00')] as never;
+    await sync();
+    expect((await wo('900030', '0'))!.status).toBe('scheduled');
+    expect(await wo('900030', '7000030')).toBeUndefined();
+    // konkrét MiniCRM-időpont: az az irányadó
+    state.projects.get('900030')!.todos = [todo('7000030', '17:00:00')] as never;
+    state.projects.get('900031')!.todos = [todo('7000031', '18:00:00')] as never;
+    await sync();
+    expect((await wo('900030', '0'))!.status).toBe('cancelled');
+    expect((await visitOf('900030', '7000030'))!.start.getTime()).toBe(zonedMs(day, '17:00'));
+    expect((await visitOf('900031', '7000031'))!.start.getTime()).toBe(zonedMs(day, '18:00'));
+    for (const id of ['900030', '900031']) state.projects.delete(id);
+    await sync();
+  });
+
   it('a MiniCRM-ben törölt adatlap (Deleted = 1) nem jön át, a már átvett munkája visszavonva', async () => {
     state.projects.get('900003')!.Deleted = '1';
     const before = await wo('900003', '0');
