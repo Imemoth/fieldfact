@@ -71,6 +71,12 @@ test('Térkép: koordinátázás után az aktív munkák jelölőként, napot v�
   await expect(page.getByTestId('map-stop')).toHaveCount(0);
   await page.getByTestId('map-routes').getByRole('button').first().click();
   await expect(page.getByTestId('map-stop').first()).toBeVisible();
+  if ((await page.getByTestId('map-stop').count()) > 1) {
+    await expect(page.getByTestId('map-leg').first()).toContainText('perc út');
+    await expect(page.locator('.ff-map-leg-label').first()).toContainText('perc');
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${SHOTS}/map-05-menetido.png`, fullPage: true });
+  }
   await page.getByTestId('map-stop').getByRole('button').first().click();
   await expect(page.locator('.leaflet-popup-content a')).toBeVisible();
   await page.waitForTimeout(800);

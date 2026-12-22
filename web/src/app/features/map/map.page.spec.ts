@@ -37,5 +37,18 @@ describe('buildMapView', () => {
     expect(v.routes[0].stops).toBe(3);
     expect(v.routes[0].list.map((s) => [s.order, s.address, s.hasGeo])).toEqual([[1, 'A utca 1.', true], [2, 'B utca 1.', true], [3, 'C utca 1.', false]]);
     expect(v.markers.map((m) => [m.order, m.status])).toEqual([[1, 'completed'], [2, 'scheduled']]);
+
+    // menetidő az előző címtől; a szűrővel elrejtett előző cím után nincs félrevezető adat
+    const legs = [
+      { technicianId: 't1', fromVisitId: null, toVisitId: 'v1', minutes: 12, gapMinutes: null, fromLabel: 'Lakhely: Vác' },
+      { technicianId: 't1', fromVisitId: 'v1', toVisitId: 'v2', minutes: 25, gapMinutes: 20, fromLabel: 'A' },
+      { technicianId: 't1', fromVisitId: 'v2', toVisitId: 'v3', minutes: null, gapMinutes: 60, fromLabel: 'B' },
+    ];
+    const w = buildMapView(day, { technicianId: 't1', statuses: new Set(['scheduled', 'in_progress', 'completed']) }, legs).routes[0];
+    expect(w.travelMinutes).toBe(37);
+    expect(w.list.map((s) => s.leg && [s.leg.minutes, s.leg.fromHome, s.leg.tight])).toEqual([[12, true, false], [25, false, true], null]);
+    expect(w.legLabels).toEqual([{ lat: 47.45, lng: 19.05, text: '25 perc', tight: true }]);
+    const hidden = buildMapView(day, { technicianId: 't1', statuses: new Set(['scheduled']) }, legs).routes[0];
+    expect(hidden.list[0].leg).toBeNull();
   });
 });

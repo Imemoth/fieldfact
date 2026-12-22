@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { WORK_ORDER_STATUS_LABELS, compareHu, formatDateTimeHu, formatTimeHu, localDateOf } from '@shared';
 import type * as Leaflet from 'leaflet';
-import { TravelApi, type MapDataDto } from '../../core/ports';
+import { TravelApi, type DayTravelLegDto, type MapDataDto } from '../../core/ports';
 import { SessionService } from '../../core/session.service';
 import { errorText } from '../../core/errors';
 import { UI } from '../../ui/ui';
@@ -41,6 +41,21 @@ export interface MapRouteView {
   stops: number;
   /** Az aznapi címek időrendben (a koordináta nélküliek is). */
   list: MapStopView[];
+  /** Az ismert menetidők összege percben; null, ha egy sincs. */
+  travelMinutes: number | null;
+  /** Két egymást követő cím közti szakasz felezőpontja és felirata. */
+  legLabels: { lat: number; lng: number; text: string; tight: boolean }[];
+}
+export interface MapLegView {
+  minutes: number;
+  /** Légvonalbeli becslés (az útvonaltervező nem adott adatot). */
+  estimated: boolean;
+  fromHome: boolean;
+  from: string;
+  /** A két munka közti szabad idő percben; a nap első útjánál null. */
+  gap: number | null;
+  /** Nem fér bele a két munka közti időbe. */
+  tight: boolean;
 }
 export interface MapStopView {
   id: string;
@@ -52,11 +67,14 @@ export interface MapStopView {
   address: string;
   status: string;
   hasGeo: boolean;
+  /** Út ide az előző címről (az elsőnél a lakhelyről); null, ha nem számolható. */
+  leg: MapLegView | null;
 }
 
 /** A térkép-adatból a szűrők szerinti jelölők és napi útvonalak (tiszta függvény, tesztelhető). */
-export function buildMapView(data: MapDataDto | null, f: { technicianId: string; statuses: ReadonlySet<string> }): { markers: MapMarkerView[]; routes: MapRouteView[] } {
+export function buildMapView(data: MapDataDto | null, f: { technicianId: string; statuses: ReadonlySet<string> }, legs: readonly DayTravelLegDto[] = []): { markers: MapMarkerView[]; routes: MapRouteView[] } {
   if (!data) return { markers: [], routes: [] };
+  const legTo = new Map(legs.map((l) => [l.toVisitId, l]));
   const techOk = (id: string | null) => !f.technicianId || (f.technicianId === '-' ? !id : id === f.technicianId);
   if (data.day) {
     const byTech = new Map<string, typeof data.day.visits>();
@@ -81,8 +99,22 @@ export function buildMapView(data: MapDataDto | null, f: { technicianId: string;
           lines: [v.siteName, ...(v.address ? [v.address] : []), `${formatTimeHu(v.start)}–${formatTimeHu(v.end)} · ${v.technicianName}`, MAP_STATUS_LABELS[status]],
         });
       });
-      routes.push({ technicianId: tid, technicianName: list[0].technicianName, color, path, stops: list.length,
+      const legView = (idx: number): MapLegView | null => {
+        const l = legTo.get(list[idx].visitId);
+        // Ha az előző kiszállást a szűrő elrejti, a menetidő nem a listában látszó előző címtől szólna.
+        if (!l || l.minutes === null || l.fromVisitId !== (list[idx - 1]?.visitId ?? null)) return null;
+        return { minutes: l.minutes, estimated: !!l.estimated, fromHome: l.fromVisitId === null, from: l.fromLabel, gap: l.gapMinutes, tight: l.gapMinutes !== null && l.gapMinutes < l.minutes };
+      };
+      const legViews = list.map((_, idx) => legView(idx));
+      const known = legViews.filter((l) => l !== null);
+      const legLabels = legViews.flatMap((l, idx) => {
+        const [a, b] = [list[idx - 1]?.geo, list[idx].geo];
+        return l && a && b && (a.lat !== b.lat || a.lng !== b.lng) ? [{ lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2, text: `${l.estimated ? '~' : ''}${l.minutes} perc`, tight: l.tight }] : [];
+      });
+      routes.push({ technicianId: tid, technicianName: list[0].technicianName, color, path, stops: list.length, legLabels,
+        travelMinutes: known.length ? known.reduce((n, l) => n + l.minutes, 0) : null,
         list: list.map((v, idx) => ({
+          leg: legViews[idx],
           id: v.visitId, workOrderId: v.workOrderId, number: v.workOrderNumber, order: idx + 1, time: `${formatTimeHu(v.start)}–${formatTimeHu(v.end)}`,
           siteName: v.siteName, address: v.address, status: MAP_STATUS_LABELS[dayStatus(v.status)], hasGeo: !!v.geo,
         })),
@@ -109,7 +141,7 @@ export function buildMapView(data: MapDataDto | null, f: { technicianId: string;
   imports: [FormsModule, RouterLink, PageHeaderComponent, ...UI],
   template: `
     <div class="container-fluid ff-main">
-      <ff-page-header title="Térkép" description="Az aktív munkák (ütemezésre vár, ütemezve, folyamatban) helyszínei. Napot választva a technikusok aznapi útvonala is látszik, időrendben.">
+      <ff-page-header title="Térkép" description="Az aktív munkák (ütemezésre vár, ütemezve, folyamatban) helyszínei. Napot választva a technikusok aznapi útvonala is látszik, időrendben; egy technikusra kattintva a címek közti menetidő is.">
         @if (canRefresh()) {
           <button type="button" class="btn btn-ff" (click)="load(true)" [disabled]="busy()" data-testid="map-refresh"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Frissítés</button>
         }
@@ -170,12 +202,17 @@ export function buildMapView(data: MapDataDto | null, f: { technicianId: string;
                   <li class="d-flex align-items-center gap-2 py-1 border-bottom">
                     <span class="ff-map-line" [style.background]="r.color"></span>
                     <button type="button" class="btn btn-link btn-sm p-0 text-start flex-grow-1" (click)="focusRoute(r.technicianId)">{{ r.technicianName }}</button>
-                    <span class="text-nowrap">{{ r.stops }} cím@if (r.path.length < r.stops) { <span class="ff-muted" title="Néhány helyszínnek nincs koordinátája"> ({{ r.stops - r.path.length }} hiányzik)</span> }</span>
+                    <span class="text-nowrap">{{ r.stops }} cím@if (r.path.length < r.stops) { <span class="ff-muted" title="Néhány helyszínnek nincs koordinátája"> ({{ r.stops - r.path.length }} hiányzik)</span> }@if (r.travelMinutes !== null) { <br /><span class="ff-muted" data-testid="map-travel-sum" title="A címek közti menetidők összege">{{ r.travelMinutes }} perc út</span> }</span>
                   </li>
                   @if (technicianId() === r.technicianId) {
                     <li>
                       <ol class="list-unstyled mb-0" [attr.aria-label]="r.technicianName + ' címei sorrendben'" data-testid="map-stops">
                         @for (s of r.list; track s.id) {
+                          @if (s.leg; as l) {
+                            <li class="ff-map-leg" [class.text-danger]="l.tight" data-testid="map-leg">
+                              <i class="bi bi-car-front me-1" aria-hidden="true"></i>{{ l.estimated ? 'kb. ' : '' }}{{ l.minutes }} perc út{{ l.fromHome ? ' (' + l.from + ')' : '' }}@if (l.tight) { <strong> · csak {{ l.gap! > 0 ? l.gap : 0 }} perc van rá</strong> }
+                            </li>
+                          }
                           <li class="ff-map-stop border-bottom" data-testid="map-stop">
                             <span class="ff-map-stop-num" [style.background]="r.color" aria-hidden="true">{{ s.order }}</span>
                             <div class="flex-grow-1">
@@ -206,9 +243,12 @@ export function buildMapView(data: MapDataDto | null, f: { technicianId: string;
     .ff-map-dot { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; margin-right: 0.3rem; vertical-align: -0.05rem; }
     .ff-map-line { display: inline-block; width: 1.4rem; height: 0.3rem; border-radius: 0.2rem; }
     .ff-map-stop { display: flex; gap: 0.6rem; padding: 0.5rem 0; overflow-wrap: anywhere; }
+    .ff-map-leg { padding: 0.35rem 0 0.35rem 2rem; }
     .ff-map-stop-num { flex: none; width: 1.4rem; height: 1.4rem; border-radius: 50%; color: #fff; font-size: 0.72rem; font-weight: 700; display: grid; place-items: center; }
     .ff-map-stop-btn { border: 0; background: none; padding: 0; color: inherit; text-align: left; }
     .ff-map-stop-btn:hover { text-decoration: underline; }
+    :host ::ng-deep .ff-map-leg-label span { display: inline-block; transform: translate(-50%, -50%); background: #fff; color: #102B30; border: 1px solid currentColor; border-radius: 0.6rem; padding: 0 0.4rem; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+    :host ::ng-deep .ff-map-leg-label.ff-tight span { color: #B91C1C; }
     :host ::ng-deep .ff-map-num { background: #fff; border: 2px solid currentColor; border-radius: 50%; font-size: 0.7rem; font-weight: 700; text-align: center; line-height: 1.2rem; width: 1.5rem !important; height: 1.5rem !important; }
   `,
 })
@@ -223,11 +263,12 @@ export class MapPage implements OnDestroy {
   protected readonly technicianId = signal<string>('');
   protected readonly statuses = signal<ReadonlySet<string>>(new Set<string>([...MAP_STATUSES, 'completed']));
   protected readonly data = signal<MapDataDto | null>(null);
+  private readonly legs = signal<DayTravelLegDto[]>([]);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly canRefresh = computed(() => this.session.has('dispatcher'));
   protected readonly statusOptions = computed<MapStatus[]>(() => (this.date() ? ['scheduled', 'in_progress', 'completed'] : [...MAP_STATUSES]));
-  protected readonly view = computed(() => buildMapView(this.data(), { technicianId: this.technicianId(), statuses: this.statuses() }));
+  protected readonly view = computed(() => buildMapView(this.data(), { technicianId: this.technicianId(), statuses: this.statuses() }, this.legs()));
   /** Napi nézetben csak az aznapi, a szűrőknek megfelelő kiszállások közül hiányzók száma. */
   protected readonly missing = computed(() => {
     const d = this.data();
@@ -291,11 +332,23 @@ export class MapPage implements OnDestroy {
       const d = await this.api.mapData({ date: this.date() || undefined, refresh: refresh || undefined });
       if (my !== this.seq) return;
       this.fitted = '';
+      this.legs.set([]);
       this.data.set(d);
+      if (d.day) void this.loadLegs(d.day.date, my);
     } catch (e) {
       if (my === this.seq) this.error.set(errorText(e));
     } finally {
       if (my === this.seq) this.busy.set(false);
+    }
+  }
+
+  /** A menetidők utólag érkeznek: a térkép nélkülük is használható, hiba esetén csak a percek maradnak el. */
+  private async loadLegs(date: string, seq: number) {
+    try {
+      const r = await this.api.dayTravel(date);
+      if (seq === this.seq) this.legs.set(r.legs);
+    } catch (e) {
+      console.warn('A menetidők nem érhetők el', e);
     }
   }
 
@@ -340,6 +393,14 @@ export class MapPage implements OnDestroy {
       marker.bindTooltip(m.title, { direction: 'top', offset: [0, -6] });
       marker.addTo(this.layer);
       this.markerById.set(m.id, marker);
+    }
+    // Egy technikusnál a szakaszokon a menetidő is látszik (mindenkinél egyszerre zsúfolt lenne).
+    if (this.technicianId()) {
+      for (const l of v.routes.flatMap((r) => r.legLabels)) {
+        const el = document.createElement('span');
+        el.textContent = l.text;
+        L.marker([l.lat, l.lng], { icon: L.divIcon({ className: `ff-map-leg-label${l.tight ? ' ff-tight' : ''}`, html: el, iconSize: [0, 0] }), interactive: false, keyboard: false }).addTo(this.layer);
+      }
     }
     const key = `${this.date()}|${this.technicianId()}|${[...this.statuses()].sort().join(',')}|${v.markers.length}`;
     if (key !== this.fitted && v.markers.length) {
