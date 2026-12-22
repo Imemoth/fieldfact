@@ -9,7 +9,7 @@ ok('felület elérhető: http://localhost:5000');
 
 const login = await fetch('http://127.0.0.1:54321/auth/v1/token?grant_type=password', {
   method: 'POST', headers: { 'content-type': 'application/json', apikey: KEY },
-  body: JSON.stringify({ email: 'szervezo@fieldfact-demo.example.test', password: 'Demo1234!' }),
+  body: JSON.stringify({ email: 'szervezo@fieldfact-demo.example.test', password: 'Demo-1234!' }),
 });
 const auth = await login.json();
 if (!auth.access_token) fail('a demó munkaszervező nem tud belépni: ' + JSON.stringify(auth));

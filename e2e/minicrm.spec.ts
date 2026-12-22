@@ -54,7 +54,7 @@ test('MiniCRM: admin párosít, szinkronizál; a munkalap MiniCRM-jelöléssel, 
   await login(dp, USERS.dispatcher);
   await dp.goto('/munkalapok');
   await dp.getByLabel('Keresés').fill('Minta utca');
-  await dp.getByRole('row').filter({ hasText: 'MiniCRM: Javítás' }).getByRole('link').click();
+  await dp.getByRole('row').filter({ hasText: 'Belaz 170001' }).getByRole('link').click();
   await expect(dp.getByText('MiniCRM · #900001')).toBeVisible();
   await expect(dp.getByRole('link', { name: 'Megnyitás a MiniCRM-ben' })).toHaveAttribute('href', /#Project-71\/900001$/);
   await expect(dp.getByRole('button', { name: /Foglalási link küldése/ })).toHaveCount(0);

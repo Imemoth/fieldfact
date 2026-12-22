@@ -102,3 +102,12 @@ Egy teljes futás legfeljebb négy percig dolgozik; ami nem fér bele, a követk
 - A Vercel belépővédelme (Deployment Protection) mellett csak a Vercel-csapat tagjai nyitják meg a címet, és a külső hívások (Make) sem jutnak be, kivéve a fenti titokkal érkezőt. Éles használat előtt ki kell kapcsolni, vagy saját domaint kell bekötni.
 - A Vercel ingyenes (Hobby) csomagja üzleti használatra nem engedélyezett.
 - A Supabase ingyenes projektje egy hét tétlenség után leáll, és nincs benne automatikus mentés.
+
+## Védelem
+
+- Az éles cím nyilvános (Vercel-fiók nélkül megnyitható), adatot viszont csak jelszóval belépett, aktív munkatárs kap. A névtelen
+  (`anon`) szerepkörnek egyetlen táblára sincs joga; a munkamenet `amr` adatában kötelező a `password` (`private.password_session`
+  az RLS-ben, `requirePasswordSession` a szerveren), ezért e-mailes belépő- vagy visszaállító link nem ad hozzáférést.
+- Nyilvános regisztráció nincs (`private.block_public_signup`), jelszó csak az admintól kapott, egyszer használható linkkel állítható be.
+- Az oldal biztonsági fejlécei (CSP, `noindex` stb.): `scripts/security-headers.mjs`, a helyi szerver is ezeket adja.
+- Az előnézeti és az egyedi telepítési címek továbbra is Vercel-belépés mögött vannak.

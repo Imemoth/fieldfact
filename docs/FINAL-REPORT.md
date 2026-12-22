@@ -74,7 +74,7 @@ A naplók helyben, az `artifacts/logs/` mappában vannak (a mappa nincs verziók
 
 ```bash
 npm run install:all && npm run demo
-# http://localhost:5000  ·  szervezo@fieldfact-demo.example.test / Demo1234!
+# http://localhost:5000  ·  szervezo@fieldfact-demo.example.test / Demo-1234!
 # Levelek: http://localhost:5000/fejleszto/levelek  ·  Emulator UI: http://localhost:4000
 ```
 

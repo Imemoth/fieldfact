@@ -1,7 +1,7 @@
 /**
  * TERHELÉSI adathalmaz betöltése a HELYI Supabase adatbázisba (szintetikus adatok, determinisztikus).
  *   npm run seed:load   – törli a helyi adatokat, betölti a normál demót (seedDemo), majd ráteszi a terhelési adatokat.
- * Minden fiók jelszava: Demo1234!
+ * Minden fiók jelszava: Demo-1234!
  *
  * - Rögzített seedű PRNG (mulberry32): ugyanarra a "mai naphoz" ugyanazt az adathalmazt adja.
  * - A foglalásokat kizárólag a közös `checkEligibility` + `checkSlot` szabály engedi (munkaidő, távollét, puffer).
@@ -24,7 +24,7 @@ import {
 } from '../shared/src/scheduling';
 import type { WeeklyHours } from '../shared/src/model';
 
-const PASSWORD = 'Demo1234!';
+const PASSWORD = 'Demo-1234!';
 const SEED = 20260101;
 const TECH_COUNT = 36;
 const VISIT_TARGET = 200;

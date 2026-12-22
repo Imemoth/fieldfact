@@ -1,13 +1,13 @@
 /**
  * Demóadatok betöltése a HELYI Supabase adatbázisba (szintetikus adatok, D-21).
  *   npm run seed            – törli a helyi adatokat és újratölti
- * Minden demófiók jelszava: Demo1234!
+ * Minden demófiók jelszava: Demo-1234!
  */
 import { clearAll, createStaff, db } from './admin-env';
 import { addDays, localDateOf, zonedMs, isoWeekday } from '../shared/src/time';
 import { normalizeSearch } from '../shared/src/text';
 
-const PASSWORD = 'Demo1234!';
+const PASSWORD = 'Demo-1234!';
 const ts = (ms: number) => new Date(ms);
 /** A következő munkanap (hétfő–péntek) a megadott naptól. */
 function nextWeekday(from: string): string {
@@ -141,7 +141,7 @@ export async function seedDemo(opts: { quiet?: boolean; logins?: boolean } = {})
   await ev('wo-minta', 's-minta', 'c-minta', 'VISIT_SCHEDULED', 'Kiszállás foglalva (demó előzmény), technikus: Kovács Kristóf', now - 86400_000);
 
   if (!opts.quiet) {
-    console.log(opts.logins === false ? 'Demóadatok betöltve, belépési fiókok nélkül.' : 'Demóadatok betöltve. Belépés (jelszó mindenkinek: Demo1234!):');
+    console.log(opts.logins === false ? 'Demóadatok betöltve, belépési fiókok nélkül.' : 'Demóadatok betöltve. Belépés (jelszó mindenkinek: Demo-1234!):');
     for (const s of staff) console.log(`  ${s.displayName.padEnd(18)} ${s.roles.join('+').padEnd(22)} ${s.email}`);
   }
   return { staff, password: PASSWORD, nextWorkOrderNo: nextNo };

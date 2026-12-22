@@ -39,7 +39,7 @@ import { DevMailboxApi } from '../../core/ports';
         </form>
         @if (mailbox.enabled) {
           <div class="ff-card ff-auth-card mt-3 small">
-            <strong>Helyi demó</strong> – a fiókok a README-ben vannak (jelszó: <code>Demo1234!</code>).
+            <strong>Helyi demó</strong> – a fiókok a README-ben vannak (jelszó: <code>Demo-1234!</code>).
             Kiküldött levelek: <a routerLink="/fejleszto/levelek">helyi levélnézet</a>.
           </div>
         }

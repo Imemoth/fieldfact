@@ -28,7 +28,7 @@ describe('Munkatársak (R-01, R-02)', () => {
   });
   it('Megtekintő: mindent olvas, semmit nem ír; az e-mail-cím utólag megadható, levél nélkül', async () => {
     const r = await admin.call<{ uid: string }>('inviteStaff', { email: 'megtekinto@fieldfact-demo.example.test', displayName: 'Manager', roles: ['viewer'] });
-    await setPassword(r.uid, 'Demo1234!');
+    await setPassword(r.uid, 'Demo-1234!');
     const viewer = await client('megtekinto@fieldfact-demo.example.test');
     expect(await sees(viewer, 'work_orders', 'wo-minta')).toBe(true);
     expect(await errorCode(write(viewer.sb.from('customers').insert({ name: 'Nem írhat', search_text: '' })))).toBe('42501');

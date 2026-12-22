@@ -6,6 +6,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { securityHeaders } from './security-headers.mjs';
 import { LOCAL_DB, LOCAL_PUBLISHABLE_KEY, LOCAL_SUPABASE_URL, closePool, getPool } from './admin-env';
 
 const PORT = Number(process.env.PORT ?? 5000);
@@ -55,6 +56,6 @@ createServer((req, res) => {
     res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' }).end('A felület még nincs felépítve: npm run build');
     return;
   }
-  res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
+  res.writeHead(200, { ...securityHeaders(LOCAL_SUPABASE_URL), 'content-type': MIME[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
   createReadStream(file).pipe(res);
 }).listen(PORT, () => console.log(`FieldFact: http://localhost:${PORT}`));

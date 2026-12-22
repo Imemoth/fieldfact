@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const pdfParse = require('pdf-parse/lib/pdf-parse.js') as (b: Buffer) => Promise<{ text: string }>;
 
-export const PASSWORD = 'Demo1234!';
+export const PASSWORD = 'Demo-1234!';
 export const USERS = {
   admin: 'admin@fieldfact-demo.example.test',
   dispatcher: 'szervezo@fieldfact-demo.example.test',

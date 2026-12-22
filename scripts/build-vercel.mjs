@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { securityHeaders } from './security-headers.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const out = `${root}.vercel/output`;
@@ -50,19 +51,14 @@ writeFileSync(
 );
 
 // ---- Útvonalak
-const security = {
-  'X-Content-Type-Options': 'nosniff',
-  'X-Frame-Options': 'DENY',
-  // A jelszóbeállító link tokenje a címben van: más oldalnak nem adjuk tovább.
-  'Referrer-Policy': 'strict-origin',
-};
+const supabaseUrl = /https:\/\/[a-z0-9]+\.supabase\.co/.exec(readFileSync(`${root}web/src/environments/environment.live.ts`, 'utf8'))[0];
 writeFileSync(
   `${out}/config.json`,
   JSON.stringify(
     {
       version: 3,
       routes: [
-        { src: '/(.*)', headers: security, continue: true },
+        { src: '/(.*)', headers: securityHeaders(supabaseUrl), continue: true },
         { src: '^/(?:api/.*|minicrm/webhook)$', dest: '/api' },
         { src: '^/[^/]+-[A-Z0-9]{8}\\.(?:js|css)$', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true },
         { handle: 'filesystem' },

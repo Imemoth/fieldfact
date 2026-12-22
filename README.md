@@ -27,7 +27,7 @@ Leállítás: `Ctrl+C`, majd `npm run db:stop`.
 
 ### Demó belépések
 
-Jelszó mindenkinek: **`Demo1234!`**
+Jelszó mindenkinek: **`Demo-1234!`**
 
 | Név | Szerepkör | E-mail | Terület / szaktudás |
 |---|---|---|---|

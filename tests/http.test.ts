@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { demoState, startFakeMiniCrm, type FakeState } from '../scripts/fake-minicrm';
 import { handleRequest } from '../server/src/http/handler';
 import { getPool } from '../server/src/lib/db';
+import { requirePasswordSession } from '../server/src/lib/auth';
 import { hashToken } from '../server/src/lib/tokens';
 import { forEachLimited } from '../server/src/minicrmSync';
 import { workOrderDocId } from '../shared/src/minicrm';
@@ -100,11 +101,33 @@ describe('Meghívás és jelszóbeállítás (levél nélkül)', () => {
     await expect(client(email, 'Hosszu-Jelszo-1')).rejects.toMatchObject({ code: 'invalid_credentials' });
   });
 
+  it('csak jelszavas munkamenet lát adatot: e-mailes belépő- vagy visszaállító linkkel szerzett nem', async () => {
+    const authId = (await getPool().query("select auth_user_id id from users where id = 'u-admin'")).rows[0].id;
+    const visible = async (amr: unknown) => {
+      const c = await getPool().connect();
+      try {
+        await c.query('begin');
+        await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: authId, role: 'authenticated', amr })]);
+        await c.query('set local role authenticated');
+        return (await c.query('select (select count(*)::int from users) u, (select count(*)::int from technicians) t')).rows[0];
+      } finally {
+        await c.query('rollback');
+        c.release();
+      }
+    };
+    const pw = await visible([{ method: 'password', timestamp: 1 }]);
+    expect(pw.u).toBeGreaterThan(1);
+    expect(pw.t).toBeGreaterThan(1);
+    for (const amr of [[{ method: 'otp', timestamp: 1 }], [{ method: 'recovery', timestamp: 1 }], [], undefined]) expect(await visible(amr)).toEqual({ u: 0, t: 0 });
+    expect(() => requirePasswordSession({ amr: [{ method: 'password' }] })).not.toThrow();
+    for (const amr of [[{ method: 'otp' }], [], undefined, 'password']) expect(() => requirePasswordSession({ amr })).toThrow();
+  });
+
   it('nyilvános regisztráció nem lehetséges, és a fiókkezelő függvény igazolás nélkül nem hívható', async () => {
     const { sb } = await client();
-    expect((await sb.auth.signUp({ email: 'idegen@example.test', password: 'Demo1234!' })).error).toBeTruthy();
+    expect((await sb.auth.signUp({ email: 'idegen@example.test', password: 'Demo-1234!' })).error).toBeTruthy();
     const direct = (headers: Record<string, string>) =>
-      fetch('http://127.0.0.1:54321/functions/v1/account', { method: 'POST', headers, body: JSON.stringify({ action: 'create', email: 'idegen@example.test', password: 'Demo1234!' }) });
+      fetch('http://127.0.0.1:54321/functions/v1/account', { method: 'POST', headers, body: JSON.stringify({ action: 'create', email: 'idegen@example.test', password: 'Demo-1234!' }) });
     expect((await direct({})).status).toBe(401);
     expect((await direct({ 'x-fieldfact-ticket': 'kitalalt-igazolas' })).status).toBe(401);
     // lejárt igazolás sem jó

@@ -2,7 +2,7 @@
  * Belépés (Supabase Auth) szerveroldala: a hozzáférési token ellenőrzése, jelszóbeállító linkek és a
  * belépési fiókok karbantartása az `account` Edge Functionön keresztül (supabase/functions/account).
  */
-import { createRemoteJWKSet, decodeProtectedHeader, jwtVerify } from 'jose';
+import { createRemoteJWKSet, decodeJwt, decodeProtectedHeader, jwtVerify } from 'jose';
 import { appBaseUrl, supabaseUrl } from './config';
 import { FieldValue, col, db, msToTs, tsToMs } from './db';
 import { fail } from './errors';
@@ -10,7 +10,13 @@ import { hashToken, newToken } from './tokens';
 
 /** Ennyi ideig használható egy jelszóbeállító link. */
 export const SETUP_LINK_TTL_MS = 7 * 24 * 3600_000;
-export const MIN_PASSWORD_LENGTH = 8;
+export const MIN_PASSWORD_LENGTH = 10;
+
+/** Csak jelszavas belépés ad hozzáférést; e-mailes belépő- vagy visszaállító link nem (párja: private.password_session). */
+export function requirePasswordSession(payload: Record<string, unknown>): void {
+  const amr = Array.isArray(payload.amr) ? (payload.amr as { method?: unknown }[]) : [];
+  if (!amr.some((m) => m?.method === 'password')) throw new Error('Nem jelszavas belépés');
+}
 
 let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 
@@ -21,11 +27,13 @@ export async function verifyAccessToken(token: string): Promise<{ userId: string
     const res = await fetch(`${supabaseUrl()}/auth/v1/user`, { headers: { apikey: process.env.SUPABASE_PUBLISHABLE_KEY ?? '', Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
     const user = res.ok ? ((await res.json()) as { id?: string }) : null;
     if (!user?.id) throw new Error('Érvénytelen token');
+    requirePasswordSession(decodeJwt(token));
     return { userId: user.id };
   }
   jwks ??= createRemoteJWKSet(new URL(`${supabaseUrl()}/auth/v1/.well-known/jwks.json`));
   const { payload } = await jwtVerify(token, jwks, { audience: 'authenticated', algorithms: ['ES256', 'RS256'] });
   if (!payload.sub || payload.role !== 'authenticated') throw new Error('Érvénytelen token');
+  requirePasswordSession(payload);
   return { userId: payload.sub };
 }
 
@@ -71,7 +79,7 @@ const accountError = (code: string): never => {
 
 /** Jelszó beállítása linkről: létrehozza vagy frissíti a belépési fiókot; az e-mail-címet adja vissza a belépéshez. */
 export async function redeemSetupToken(token: string, password: string): Promise<string> {
-  if (password.length < MIN_PASSWORD_LENGTH) fail('VALIDATION', 'A jelszó legalább 8 karakter legyen.');
+  if (password.length < MIN_PASSWORD_LENGTH) fail('VALIDATION', 'A jelszó legalább 10 karakter legyen.');
   // A jelszó bcrypt-lenyomata 72 bájtig tart; a hosszabbat a Supabase elutasítaná.
   if (Buffer.byteLength(password, 'utf8') > 72) fail('VALIDATION', 'A jelszó túl hosszú (legfeljebb 72 bájt).');
   return db.runTransaction(async (tx) => {

@@ -23,7 +23,7 @@ export interface Client {
 }
 
 /** A felülettel azonos út: Supabase belépés, olvasás a Data API-n, művelet a FieldFact /api végpontján. */
-export async function client(email?: string, password = 'Demo1234!'): Promise<Client> {
+export async function client(email?: string, password = 'Demo-1234!'): Promise<Client> {
   const sb = createClient(LOCAL_SUPABASE_URL, LOCAL_PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
   clients.push(sb);
   let token: string | undefined;

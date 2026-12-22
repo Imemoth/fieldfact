@@ -29,9 +29,9 @@ const same = (g: AbstractControl): ValidationErrors | null => (g.get('password')
             @if (error()) { <div class="alert alert-danger py-2" role="alert">{{ error() }}</div> }
             <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
               <div class="mb-3">
-                <label class="form-label" for="pw">Új jelszó (legalább 8 karakter)</label>
+                <label class="form-label" for="pw">Új jelszó (legalább 10 karakter)</label>
                 <input id="pw" type="password" class="form-control" formControlName="password" autocomplete="new-password" [class.is-invalid]="form.controls.password.touched && form.controls.password.invalid" />
-                <div class="invalid-feedback">Legalább 8 karakter.</div>
+                <div class="invalid-feedback">Legalább 10 karakter.</div>
               </div>
               <div class="mb-3">
                 <label class="form-label" for="pw2">Jelszó újra</label>
@@ -55,7 +55,7 @@ export class SetPasswordPage {
   protected readonly error = signal<string | null>(null);
   protected readonly done = signal<string | null>(null);
   protected readonly form = inject(FormBuilder).nonNullable.group(
-    { password: ['', [Validators.required, Validators.minLength(8)]], confirm: ['', Validators.required] },
+    { password: ['', [Validators.required, Validators.minLength(10)]], confirm: ['', Validators.required] },
     { validators: same },
   );
 

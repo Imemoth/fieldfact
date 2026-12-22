@@ -1,6 +1,6 @@
 # FieldFact – 5 perces bemutató szerepkörönként
 
-**Előkészítés (bemutató előtt, 1 perc):** `npm run demo`, majd várd meg a `FieldFact fut: http://localhost:5000` sort. Nyiss két böngészőablakot: egy asztalit és egy keskenyet (vagy a fejlesztői eszközök mobilnézetét, pl. iPhone 13). Jelszó mindenkinek: `Demo1234!`.
+**Előkészítés (bemutató előtt, 1 perc):** `npm run demo`, majd várd meg a `FieldFact fut: http://localhost:5000` sort. Nyiss két böngészőablakot: egy asztalit és egy keskenyet (vagy a fejlesztői eszközök mobilnézetét, pl. iPhone 13). Jelszó mindenkinek: `Demo-1234!`.
 
 A bemutató ugyanazt a történetet követi, amit az `e2e/demo-flow.spec.ts` automatikusan végigjátszik. A képernyőképek az `artifacts/screenshots/` mappában vannak (`npm run test:e2e` után).
 
@@ -30,7 +30,7 @@ A bemutató ugyanazt a történetet követi, amit az `e2e/demo-flow.spec.ts` aut
 
 ## V1.1 munkaszervezői felület – 5 perc
 
-Részletesen, bizonyítékokkal: `docs/V1.1-REPORT.md` 2. fejezet. Indítás: `npm run demo`, belépés `szervezo@fieldfact-demo.example.test` / `Demo1234!`, asztali ablak (≥ 1366 px).
+Részletesen, bizonyítékokkal: `docs/V1.1-REPORT.md` 2. fejezet. Indítás: `npm run demo`, belépés `szervezo@fieldfact-demo.example.test` / `Demo-1234!`, asztali ablak (≥ 1366 px).
 
 | Idő | Lépés | Mit mutass meg |
 |---|---|---|

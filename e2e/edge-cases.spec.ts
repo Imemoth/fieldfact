@@ -104,7 +104,7 @@ test('Admin: munkatárs meghívása, jelszó beállítása a meghívó linkről,
   const href = (await page.getByTestId('mail-link').filter({ hasText: 'jelszo-beallitas' }).first().getAttribute('href'))!;
   const u = new URL(href);
   await page.goto(u.pathname + u.search);
-  await page.getByLabel('Új jelszó (legalább 8 karakter)').fill('UjJelszo2026!');
+  await page.getByLabel('Új jelszó (legalább 10 karakter)').fill('UjJelszo2026!');
   await page.getByLabel('Jelszó újra').fill('UjJelszo2026!');
   await page.getByRole('button', { name: 'Jelszó mentése' }).click();
   await expect(page.getByText(/A jelszó beállítva/)).toBeVisible();
