@@ -1,6 +1,6 @@
 import { Component, ElementRef, OnDestroy, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { WORK_ORDER_STATUS_LABELS, compareHu, formatDateTimeHu, formatTimeHu, localDateOf } from '@shared';
 import type * as Leaflet from 'leaflet';
 import { TravelApi, type MapDataDto } from '../../core/ports';
@@ -39,6 +39,19 @@ export interface MapRouteView {
   color: string;
   path: [number, number][];
   stops: number;
+  /** Az aznapi címek időrendben (a koordináta nélküliek is). */
+  list: MapStopView[];
+}
+export interface MapStopView {
+  id: string;
+  workOrderId: string;
+  number: string;
+  order: number;
+  time: string;
+  siteName: string;
+  address: string;
+  status: string;
+  hasGeo: boolean;
 }
 
 /** A térkép-adatból a szűrők szerinti jelölők és napi útvonalak (tiszta függvény, tesztelhető). */
@@ -65,10 +78,15 @@ export function buildMapView(data: MapDataDto | null, f: { technicianId: string;
         markers.push({
           id: v.visitId, workOrderId: v.workOrderId, number: v.workOrderNumber, status, lat: v.geo.lat, lng: v.geo.lng, technicianId: tid, order: idx + 1, color,
           title: `${idx + 1}. ${v.workOrderNumber}`,
-          lines: [v.siteName, `${formatTimeHu(v.start)}–${formatTimeHu(v.end)} · ${v.technicianName}`, MAP_STATUS_LABELS[status]],
+          lines: [v.siteName, ...(v.address ? [v.address] : []), `${formatTimeHu(v.start)}–${formatTimeHu(v.end)} · ${v.technicianName}`, MAP_STATUS_LABELS[status]],
         });
       });
-      routes.push({ technicianId: tid, technicianName: list[0].technicianName, color, path, stops: list.length });
+      routes.push({ technicianId: tid, technicianName: list[0].technicianName, color, path, stops: list.length,
+        list: list.map((v, idx) => ({
+          id: v.visitId, workOrderId: v.workOrderId, number: v.workOrderNumber, order: idx + 1, time: `${formatTimeHu(v.start)}–${formatTimeHu(v.end)}`,
+          siteName: v.siteName, address: v.address, status: MAP_STATUS_LABELS[dayStatus(v.status)], hasGeo: !!v.geo,
+        })),
+      });
     });
     return { markers, routes };
   }
@@ -88,7 +106,7 @@ export function buildMapView(data: MapDataDto | null, f: { technicianId: string;
 /** Vezetői / munkaszervezői áttekintő térkép: az aktív munkák helyszínei, napi útvonalak (Leaflet + OpenStreetMap csempék). */
 @Component({
   selector: 'ff-map-page',
-  imports: [FormsModule, PageHeaderComponent, ...UI],
+  imports: [FormsModule, RouterLink, PageHeaderComponent, ...UI],
   template: `
     <div class="container-fluid ff-main">
       <ff-page-header title="Térkép" description="Az aktív munkák (ütemezésre vár, ütemezve, folyamatban) helyszínei. Napot választva a technikusok aznapi útvonala is látszik, időrendben.">
@@ -154,6 +172,26 @@ export function buildMapView(data: MapDataDto | null, f: { technicianId: string;
                     <button type="button" class="btn btn-link btn-sm p-0 text-start flex-grow-1" (click)="focusRoute(r.technicianId)">{{ r.technicianName }}</button>
                     <span class="text-nowrap">{{ r.stops }} cím@if (r.path.length < r.stops) { <span class="ff-muted" title="Néhány helyszínnek nincs koordinátája"> ({{ r.stops - r.path.length }} hiányzik)</span> }</span>
                   </li>
+                  @if (technicianId() === r.technicianId) {
+                    <li>
+                      <ol class="list-unstyled mb-0" [attr.aria-label]="r.technicianName + ' címei sorrendben'" data-testid="map-stops">
+                        @for (s of r.list; track s.id) {
+                          <li class="ff-map-stop border-bottom" data-testid="map-stop">
+                            <span class="ff-map-stop-num" [style.background]="r.color" aria-hidden="true">{{ s.order }}</span>
+                            <div class="flex-grow-1">
+                              <div class="d-flex justify-content-between gap-2"><strong>{{ s.time }}</strong><a class="text-nowrap" [routerLink]="['/munkalapok', s.workOrderId]">{{ s.number }}</a></div>
+                              @if (s.hasGeo) {
+                                <button type="button" class="ff-map-stop-btn" title="Megmutatás a térképen" (click)="focusStop(s.id)">{{ s.address || s.siteName }}</button>
+                              } @else {
+                                <div>{{ s.address || s.siteName }}</div>
+                              }
+                              <div class="ff-muted">@if (s.address) { {{ s.siteName }} · }{{ s.status }}@if (!s.hasGeo) { · nincs koordinátája }</div>
+                            </div>
+                          </li>
+                        }
+                      </ol>
+                    </li>
+                  }
                 }
               </ul>
             </section>
@@ -167,6 +205,10 @@ export function buildMapView(data: MapDataDto | null, f: { technicianId: string;
     .ff-map-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(248, 250, 252, 0.6); z-index: 500; }
     .ff-map-dot { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; margin-right: 0.3rem; vertical-align: -0.05rem; }
     .ff-map-line { display: inline-block; width: 1.4rem; height: 0.3rem; border-radius: 0.2rem; }
+    .ff-map-stop { display: flex; gap: 0.6rem; padding: 0.5rem 0; overflow-wrap: anywhere; }
+    .ff-map-stop-num { flex: none; width: 1.4rem; height: 1.4rem; border-radius: 50%; color: #fff; font-size: 0.72rem; font-weight: 700; display: grid; place-items: center; }
+    .ff-map-stop-btn { border: 0; background: none; padding: 0; color: inherit; text-align: left; }
+    .ff-map-stop-btn:hover { text-decoration: underline; }
     :host ::ng-deep .ff-map-num { background: #fff; border: 2px solid currentColor; border-radius: 50%; font-size: 0.7rem; font-weight: 700; text-align: center; line-height: 1.2rem; width: 1.5rem !important; height: 1.5rem !important; }
   `,
 })
@@ -203,6 +245,7 @@ export class MapPage implements OnDestroy {
   private L: typeof Leaflet | null = null;
   private map: Leaflet.Map | null = null;
   private layer: Leaflet.LayerGroup | null = null;
+  private readonly markerById = new Map<string, Leaflet.Layer & { getLatLng(): Leaflet.LatLng }>();
   private fitted = '';
   private seq = 0;
   private resize: ResizeObserver | null = null;
@@ -260,6 +303,15 @@ export class MapPage implements OnDestroy {
     this.technicianId.set(technicianId);
   }
 
+  /** Egy cím megmutatása a térképen: ráközelít, és megnyitja a felugró ablakát. */
+  focusStop(id: string) {
+    const m = this.markerById.get(id);
+    if (!m || !this.map) return;
+    this.map.setView(m.getLatLng(), Math.max(this.map.getZoom(), 15));
+    m.openPopup();
+    this.mapEl().nativeElement.scrollIntoView({ block: 'nearest' });
+  }
+
   private async initMap() {
     const mod = await import('leaflet');
     const L = (this.L = ((mod as unknown as { default?: typeof Leaflet }).default ?? mod) as typeof Leaflet);
@@ -278,6 +330,7 @@ export class MapPage implements OnDestroy {
     const L = this.L;
     if (!L || !this.map || !this.layer) return;
     this.layer.clearLayers();
+    this.markerById.clear();
     for (const r of v.routes) if (r.path.length > 1) L.polyline(r.path, { color: r.color, weight: 3, opacity: 0.75 }).addTo(this.layer);
     for (const m of v.markers) {
       const marker = m.order
@@ -286,6 +339,7 @@ export class MapPage implements OnDestroy {
       marker.bindPopup(() => this.popup(m));
       marker.bindTooltip(m.title, { direction: 'top', offset: [0, -6] });
       marker.addTo(this.layer);
+      this.markerById.set(m.id, marker);
     }
     const key = `${this.date()}|${this.technicianId()}|${[...this.statuses()].sort().join(',')}|${v.markers.length}`;
     if (key !== this.fitted && v.markers.length) {

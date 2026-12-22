@@ -66,5 +66,14 @@ test('Térkép: koordinátázás után az aktív munkák jelölőként, napot v�
   await expect(page.locator('.ff-map .ff-map-num').first()).toBeVisible();
   await page.waitForTimeout(800); // a térkép illesztése animált
   await page.screenshot({ path: `${SHOTS}/map-03-napi-utvonal.png`, fullPage: true });
+
+  // egy technikus kiválasztva: a címei sorrendben a neve alatt; kattintásra a térkép megmutatja
+  await expect(page.getByTestId('map-stop')).toHaveCount(0);
+  await page.getByTestId('map-routes').getByRole('button').first().click();
+  await expect(page.getByTestId('map-stop').first()).toBeVisible();
+  await page.getByTestId('map-stop').getByRole('button').first().click();
+  await expect(page.locator('.leaflet-popup-content a')).toBeVisible();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${SHOTS}/map-04-cimlista.png`, fullPage: true });
   await ctx.close();
 });

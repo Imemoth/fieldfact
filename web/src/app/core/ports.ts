@@ -236,6 +236,7 @@ export interface MapDayVisitDto {
   start: number;
   end: number;
   siteName: string;
+  address: string;
   status: string;
   geo: GeoPoint | null;
 }

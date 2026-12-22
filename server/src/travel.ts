@@ -31,7 +31,7 @@ import { loadAreas, loadSkillNames, loadTechnicians } from './lib/repo';
 import { runInBackground } from './lib/background';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-type DayVisitX = DayVisit & { workOrderId: string; workOrderNumber: string; technicianName: string; status: string };
+type DayVisitX = DayVisit & { workOrderId: string; workOrderNumber: string; technicianName: string; address: string; status: string };
 /** Az ORS ingyenes kerete percenként 100 címkeresés: ennél ritkábban hívjuk. */
 const GEOCODE_INTERVAL_MS = 700;
 /** Egy kérésen belül legfeljebb ennyi hiányzó helyszín-koordinátát pótolunk (ne várjon rá sokáig a felület). */
@@ -212,6 +212,7 @@ async function dayVisitsByTech(date: string, excludeVisitId?: string): Promise<M
       start: tsToMs(d.start),
       end: tsToMs(d.end),
       siteName: String(d.snapshot?.siteName ?? site?.name ?? ''),
+      address: String(d.snapshot?.siteAddress ?? ''),
       postalCode: String(d.postalCode ?? site?.postalCode ?? ''),
       geo: siteGeo(site),
     };
