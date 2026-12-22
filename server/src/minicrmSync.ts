@@ -17,10 +17,12 @@ import {
   planUpsert,
   projectUrl,
   fieldTodoType,
+  finishedWork,
   isOpenTodo,
   mapProjectWithoutTodo,
   NO_TODO_ID,
   pairingNameKey,
+  type FinishedWork,
   type MiniCrmContact,
   type MiniCrmProject,
   type ServiceRules,
@@ -34,7 +36,7 @@ import { callable, optString, reqString, requireUser } from './lib/callable';
 import { fail } from './lib/errors';
 import { addEvent, userActor, type EventActor } from './lib/events';
 import { FieldValue, capacityId, col, db, getPool, msToTs, tsToMs } from './lib/db';
-import { miniCrmClient, type MiniCrmApi } from './lib/minicrmClient';
+import { MiniCrmError, miniCrmClient, type MiniCrmApi } from './lib/minicrmClient';
 import { runInBackground } from './lib/background';
 import { loadBookings, lockTechnicians } from './lib/repo';
 import { geocodePendingSites } from './travel';
@@ -124,11 +126,31 @@ async function syncProject(ctx: Ctx, projectId: string, statusId: string, given?
   const existing = await col.workOrders().where('external.projectId', '==', projectId).get();
   const keep = new Set<string>();
   const inScope = inSyncScope({ CategoryId: MINICRM_CATEGORY_ID, StatusId: statusId });
-  const project = inScope ? (given && given.IngatlanCime !== undefined ? given : await ctx.api.getProject(projectId)) : null;
+  // A hatókörből kikerült adatlapot is megnézzük, ha van nyitott munkája: a kész munka befejezett, nem visszavont.
+  const hasOpen = existing.docs.some((d) => ['unscheduled', 'scheduled'].includes(String(d.data().status)));
+  let project: MiniCrmProject | null = null;
+  if (inScope || hasOpen) {
+    if (inScope && given && given.IngatlanCime !== undefined) project = given;
+    else {
+      try {
+        project = await ctx.api.getProject(projectId);
+      } catch (e) {
+        if (inScope || !(e instanceof MiniCrmError) || e.status !== 404) throw e;
+      }
+    }
+  }
   // A MiniCRM API a törölt adatlapokat is visszaadja (Deleted = 1): ezek nem valós munkák.
   const deleted = !!project && isDeletedProject(project);
-  if (project && !deleted) {
-    const todos = (await ctx.api.listOpenTodos(projectId)).filter((t) => isOpenTodo(t) && fieldTodoType(t.Type));
+  const finished = project && !deleted ? finishedWork(project) : null;
+  const todos = project && !deleted && (inScope || finished) ? (await ctx.api.listOpenTodos(projectId)).filter((t) => isOpenTodo(t) && fieldTodoType(t.Type)) : [];
+  if (finished && !todos.length) {
+    const technician = ctx.techByMinicrmId.get(finished.worker) ?? ctx.techByMinicrmId.get(pairingNameKey(finished.worker)) ?? null;
+    const target = pickFinished(existing.docs.map((d) => ({ id: d.id, data: d.data() })));
+    if (target) {
+      keep.add(target);
+      if (await completeFromMinicrm(target, finished, technician)) ctx.summary.updated++;
+    }
+  } else if (inScope && project && !deleted) {
     const contact = await contactOf(ctx, String(project.ContactId ?? ''));
     const mapCtx = {
       contact,
@@ -179,6 +201,103 @@ async function syncProject(ctx: Ctx, projectId: string, statusId: string, given?
       ctx.summary.warnings.push(`${d.data().number}: a MiniCRM-ben lezárult, de a terepen folyamatban van – nem módosítva.`);
     }
   }
+}
+
+/** A befejezett adatlap melyik munkája készült el: a nyitott, különben a teendő lezárásakor visszavont, végül a teendő nélküli. */
+export function pickFinished(docs: { id: string; data: Record<string, any> }[]): string | null {
+  if (docs.some((d) => d.data.status === 'in_progress')) return null;
+  const noTodo = (d: { id: string }) => d.id.endsWith(`_${NO_TODO_ID}`);
+  const rank = (d: { id: string; data: Record<string, any> }) =>
+    noTodo(d) ? (d.data.status === 'unscheduled' ? 1 : 0) : d.data.status === 'scheduled' ? 4 : d.data.status === 'unscheduled' ? 3 : String(d.data.cancelReason ?? '').includes('teendő lezárult') ? 2 : 0;
+  const best = docs
+    .filter((d) => rank(d) > 0)
+    .sort((a, b) => rank(b) - rank(a) || tsToMs(b.data.updatedAt) - tsToMs(a.data.updatedAt))[0];
+  // Már lezárt munka mellett csak egy valódi, nyitott teendő munkája számít újabb kész munkának.
+  if (best && rank(best) <= 2 && docs.some((d) => d.data.status === 'completed')) return null;
+  return best?.id ?? null;
+}
+
+/** A MiniCRM-ben befejezett munka lezárása: a kiszállás megmarad (napi lista, térkép), a tényleges érkezéssel és távozással. */
+async function completeFromMinicrm(workOrderId: string, done: FinishedWork, technician: TechnicianRef | null): Promise<boolean> {
+  return db.runTransaction(async (tx) => {
+    const ref = col.workOrders().doc(workOrderId);
+    const wo = (await tx.get(ref)).data();
+    if (!wo || wo.status === 'completed' || wo.status === 'in_progress') return false;
+    const visits = (await tx.get(col.visits().where('workOrderId', '==', workOrderId))).docs;
+    const byTime = (a: DocumentSnapshot, b: DocumentSnapshot) => tsToMs(b.data()!.updatedAt) - tsToMs(a.data()!.updatedAt);
+    const visit = visits.find((v) => v.id === wo.activeVisitId) ?? visits.filter((v) => v.data()!.status === 'cancelled' && v.data()!.source === SOURCE).sort(byTime)[0];
+    const now = FieldValue.serverTimestamp();
+    const actual = done.start !== null && done.end !== null ? { start: done.start, end: done.end } : null;
+    const result = {
+      status: 'completed',
+      outcome: 'done',
+      workDone: 'A MiniCRM-ben befejezettként rögzítve.',
+      startedAt: actual ? msToTs(actual.start) : null,
+      finishedAt: actual ? msToTs(actual.end) : null,
+      cancelledAt: null,
+      cancelledBy: null,
+      updatedAt: now,
+    };
+    let visitId: string | undefined;
+    const v = visit?.data();
+    if (visit && v) {
+      visitId = visit.id;
+      // Más napon végzett munka a tényleges napjára kerül; azonos napon a tervezett idősáv marad.
+      const moved = actual && localDateOf(actual.start) !== v.localDate;
+      tx.update(visit.ref, {
+        ...result,
+        ...(moved ? { start: msToTs(actual.start), end: msToTs(actual.end), localDate: localDateOf(actual.start) } : {}),
+        ...(technician ? { technicianId: technician.id, technicianName: technician.name } : {}),
+      });
+    } else if (actual && technician) {
+      const vRef = col.visits().doc();
+      visitId = vRef.id;
+      tx.set(vRef, {
+        ...result,
+        workOrderId,
+        workOrderNumber: wo.number,
+        siteId: wo.siteId,
+        customerId: wo.customerId,
+        postalCode: wo.snapshot?.postalCode ?? '',
+        technicianId: technician.id,
+        technicianName: technician.name,
+        start: msToTs(actual.start),
+        end: msToTs(actual.end),
+        travelBufferMinutes: 0,
+        localDate: localDateOf(actual.start),
+        customerNote: null,
+        internalNote: null,
+        followupReason: null,
+        snapshot: wo.snapshot,
+        previousVisits: [],
+        source: SOURCE,
+        createdAt: now,
+        createdBy: minicrmActor,
+      });
+    }
+    tx.update(ref, {
+      status: 'completed',
+      activeVisitId: null,
+      activeVisitStart: null,
+      activeTechnicianId: null,
+      activeTechnicianName: null,
+      visitCount: Math.max(Number(wo.visitCount ?? 0), visitId ? 1 : 0),
+      completedAt: actual ? msToTs(actual.end) : now,
+      cancelledAt: null,
+      cancelReason: null,
+      updatedAt: now,
+    });
+    addEvent(tx, {
+      type: 'MINICRM_SYNC_COMPLETED',
+      message: `Munkalap lezárva, mert a MiniCRM-ben befejezett: ${wo.number}${actual ? `; ${formatRangeHu(actual.start, actual.end)}` : ''}`,
+      actor: minicrmActor,
+      workOrderId,
+      siteId: wo.siteId,
+      customerId: wo.customerId,
+      visitId,
+    });
+    return true;
+  });
 }
 
 function snapshotOf(job: SyncedJob) {

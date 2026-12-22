@@ -26,6 +26,10 @@ export interface FakeProject {
   IngatlanCime: string | null;
   KozpontTipusa2: string;
   Deleted?: string;
+  AMunkaAllapota?: string;
+  KarbantartasKezdete?: string;
+  KarbantartasBefejezese?: string;
+  MunjkatVegzoNeve?: string;
   todos: FakeTodo[];
 }
 export interface FakeState {

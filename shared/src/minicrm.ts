@@ -46,6 +46,13 @@ export interface MiniCrmProject {
   ElvegzendoMunka?: MiniCrmValue;
   MunkaTipusa?: MiniCrmValue;
   EddigKellMegvalosulnia?: MiniCrmValue;
+  /** „A munka állapota”: 7802 = Befejezett. */
+  AMunkaAllapota?: MiniCrmValue;
+  /** Érkezés / Távozás (a telepítő tölti ki). */
+  KarbantartasKezdete?: MiniCrmValue;
+  KarbantartasBefejezese?: MiniCrmValue;
+  /** „Munkát végző neve” (a MiniCRM mezőneve elírt). */
+  MunjkatVegzoNeve?: MiniCrmValue;
   [k: string]: unknown;
 }
 export interface MiniCrmTodo {
@@ -248,6 +255,27 @@ export function workServices(work: MiniCrmValue, todoTypeId: string): WorkServic
   let hits = SERVICE_DEFS.filter((d) => d.work.some((w) => names.has(w.toLocaleLowerCase('hu'))));
   if (!hits.length) hits = SERVICE_DEFS.filter((d) => d.todo.includes(todoTypeId));
   return (hits.length ? hits : SERVICE_DEFS.slice(-1)).map(serviceOf);
+}
+
+export interface FinishedWork {
+  /** Tényleges érkezés és távozás (epoch ms); null, ha hiányzik vagy hibás. */
+  start: number | null;
+  end: number | null;
+  /** A munkát végző neve vagy MiniCRM-azonosítója. */
+  worker: string;
+}
+/** A telepítő a MiniCRM-ben „Befejezett”-re állította a munkát (egyes végpontok számot, mások nevet adnak); különben null. */
+export function finishedWork(project: MiniCrmProject): FinishedWork | null {
+  const state = s(project.AMunkaAllapota).toLocaleLowerCase('hu');
+  if (state !== '7802' && state !== 'befejezett') return null;
+  const at = (v: MiniCrmValue) => {
+    const d = parseDeadline(v);
+    return d && !d.dateOnly ? zonedMs(d.date, d.time) : null;
+  };
+  const start = at(project.KarbantartasKezdete);
+  const end = at(project.KarbantartasBefejezese);
+  const valid = start !== null && end !== null && end > start && end - start <= 24 * 3_600_000;
+  return { start: valid ? start : null, end: valid ? end : null, worker: s(project.MunjkatVegzoNeve) };
 }
 
 /** Nyitott terepi teendő nélküli munkalap: kiosztatlan munkarendelés (technikus és időpont nélkül). */
