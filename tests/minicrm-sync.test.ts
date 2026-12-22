@@ -3,6 +3,7 @@ import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { demoState, startFakeMiniCrm, type FakeState } from '../scripts/fake-minicrm';
 import { MINICRM_SERVICES, workOrderDocId } from '../shared/src/minicrm';
+import { orderTargets } from '../server/src/minicrmSync';
 import { zonedMs } from '../shared/src/time';
 import { BASE_URL, EMAIL, adminDb, capacityOf, cleanupClients, client, errorCode, reseed, workday, type Client } from './helpers';
 
@@ -103,6 +104,18 @@ describe('MiniCRM szinkron', () => {
     expect(after.snapshot).toMatchObject({ durationMinutes: 75, travelBufferMinutes: 20, requiredSkillIds: ['alarm'] });
     await ref.update({ durationMinutes: orig.durationMinutes, travelBufferMinutes: 0, requiredSkillIds: [] });
     await sync();
+  });
+
+  it('teljes futás sorrendje: új adatlapok előre, utána a legrégebben ellenőrzöttek (körforgás)', async () => {
+    const t = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id }));
+    const known = new Set(['a', 'b', 'e']);
+    expect(orderTargets(t, known, { a: 3000, b: 1000, c: 2000, e: 5000 }).map((x) => x.id)).toEqual(['d', 'b', 'c', 'a', 'e']);
+    expect(orderTargets(t, known, {}).map((x) => x.id)).toEqual(['c', 'd', 'a', 'b', 'e']);
+    const checked = async () => (await adminDb.collection('syncState').doc('minicrm').get()).data()!.checked as Record<string, number>;
+    const before = await checked();
+    expect(Object.keys(before)).toEqual(expect.arrayContaining(['900001', '900002', '900003']));
+    await sync();
+    expect((await checked())['900001']).toBeGreaterThan(before['900001']);
   });
 
   it('időpont-módosítás a MiniCRM-ben → a kiszállás átkerül, a kapacitás követi', async () => {

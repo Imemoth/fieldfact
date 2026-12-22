@@ -54,7 +54,7 @@ export const TABLES = {
   minicrmDeleted: def('minicrm_deleted', { text: 'projectId number', json: 'deletedBy', ts: 'deletedAt' }),
   /** Menetidő-gyorsítótár (pontpár → másodperc), menetidős kiosztási segéd. */
   travelCache: def('travel_cache', { num: 'seconds', ts: 'at' }),
-  syncState: def('sync_state', { text: 'trigger', ts: 'runningUntil lastFinishedAt' }),
+  syncState: def('sync_state', { text: 'trigger', ts: 'runningUntil lastFinishedAt', json: 'checked' }),
   syncRuns: def('sync_runs', {
     text: 'trigger actorName projectId',
     int: 'durationMs created updated unchanged cancelled locked projects',

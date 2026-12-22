@@ -430,6 +430,14 @@ export interface RunOptions {
   budgetMs?: number;
 }
 
+/**
+ * A teljes futás célpontjainak sorrendje: előbb a soha nem ellenőrzött adatlapok (közülük a még át nem vettek),
+ * utána a legrégebben ellenőrzöttek. Így az időkeretbe nem férő futások körbeérnek.
+ */
+export function orderTargets<T extends { id: string }>(targets: T[], known: Set<string>, checked: Record<string, number>): T[] {
+  return [...targets].sort((a, b) => (checked[a.id] ?? 0) - (checked[b.id] ?? 0) || Number(known.has(a.id)) - Number(known.has(b.id)));
+}
+
 /** Korlátozott párhuzamosságú feldolgozás; a határidő után nem indít új elemet. */
 export async function forEachLimited<T>(items: T[], limit: number, deadline: number, fn: (item: T) => Promise<void>): Promise<number> {
   let next = 0;
@@ -457,6 +465,7 @@ export async function runMinicrmSyncOnce(opts: RunOptions): Promise<SyncSummary 
   const deadline = opts.budgetMs ? startedAt + opts.budgetMs : Number.POSITIVE_INFINITY;
   const leaseMs = opts.budgetMs ? opts.budgetMs + 2 * 60_000 : LEASE_MS;
   if (full && !(await acquireLease(opts.trigger, leaseMs))) return { ...summary, runId: '', skipped: true };
+  let checked: Record<string, number> | null = null;
   try {
     const api = opts.api ?? miniCrmClient(cfg);
     const ctx: Ctx = { api, techByMinicrmId: await loadPairings(), rules: await loadServiceRules(), contacts: new Map(), summary, baseUrl: cfg.baseUrl, systemId: cfg.systemId };
@@ -470,22 +479,31 @@ export async function runMinicrmSyncOnce(opts: RunOptions): Promise<SyncSummary 
       const open = synced.filter((e) => ['unscheduled', 'scheduled', 'in_progress'].includes(String(e.data.status)));
       const gone = [...new Set(open.map((e) => String(e.data.external.projectId)))].filter((id) => !listed.has(id));
       for (const id of gone) targets.push({ id, statusId: 'out_of_scope' });
-      // Egy futás időkerete nem mindig elég az összesre: előbb a még át nem vett adatlapok jönnek,
-      // így az egymást követő futások folytatják a betöltést (a MiniCRM-hívások száma korlátozott).
+      // Egy futás időkerete nem elég az összesre (a MiniCRM-hívások száma korlátozott): a futások körforgásban haladnak.
       const known = new Set(synced.map((e) => String(e.data.external.projectId)));
-      targets.sort((a, b) => Number(known.has(a.id)) - Number(known.has(b.id)));
+      checked = ((await col.syncState().doc('minicrm').get()).data()?.checked ?? {}) as Record<string, number>;
       // Egy adatlap csak egyszer (a lista lapozása átfedhet, és a „kikerült” lista is tartalmazhatja).
       const seen = new Set<string>();
-      const unique = targets.filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true)));
+      const unique = orderTargets(targets, known, checked).filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true)));
       targets.splice(0, targets.length, ...unique);
     }
+    const done: string[] = [];
     const skipped = await forEachLimited(targets, opts.concurrency ?? 1, deadline, async (t) => {
       try {
         await syncProject(ctx, t.id, t.statusId, t.data);
       } catch (e) {
         summary.errors.push(`Munkalap #${t.id}: ${(e as Error).message}`);
       }
+      // Hiba után is a sor végére kerül: egy tartósan hibás adatlap nem foghatja le a futások elejét.
+      done.push(t.id);
     });
+    if (checked) {
+      const now = Date.now();
+      const next: Record<string, number> = {};
+      for (const t of targets) if (checked[t.id]) next[t.id] = checked[t.id];
+      for (const id of done) next[id] = now;
+      await col.syncState().doc('minicrm').set({ checked: next }, { merge: true });
+    }
     if (skipped) summary.errors.push(`Lejárt az időkeret: ${skipped} adatlap kimaradt, a következő futás pótolja.`);
   } catch (e) {
     summary.errors.push((e as Error).message);
