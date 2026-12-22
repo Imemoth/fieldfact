@@ -36,17 +36,29 @@ test('Térkép: koordinátázás után az aktív munkák jelölőként, napot v�
   await expect(page.getByRole('heading', { name: 'Térkép' })).toBeVisible();
   await page.getByTestId('map-refresh').click();
   await expect(page.getByTestId('map-summary')).toContainText(/\d+ munka a térképen/);
-  const markers = page.locator('.ff-map path.leaflet-interactive');
-  await expect.poll(() => markers.count()).toBeGreaterThan(0);
+  // a jelölők egy közös vászonra (canvas) rajzolódnak: a darabszámot az összesítő mutatja
+  const count = async () => Number((await page.getByTestId('map-summary').locator('strong').innerText()).trim());
+  await expect.poll(count).toBeGreaterThan(0);
+  await expect(page.locator('.ff-map canvas.leaflet-zoom-animated')).toBeVisible();
   await expect(page.locator('.leaflet-control-attribution')).toContainText('OpenStreetMap');
   await page.screenshot({ path: `${SHOTS}/map-02-aktiv-munkak.png`, fullPage: true });
 
   // szűrés állapotra: az „Ütemezésre vár” kikapcsolása csökkenti (vagy nem növeli) a jelölők számát
-  const before = await markers.count();
+  const before = await count();
   await page.getByTestId('map-st-unscheduled').uncheck();
-  await expect.poll(() => markers.count()).toBeLessThanOrEqual(before);
+  await expect.poll(count).toBeLessThanOrEqual(before);
 
-  await markers.first().click({ force: true });
+  // egy jelölő belseje a vásznon
+  await page.waitForTimeout(800);
+  const at = await page.locator('.ff-map canvas').evaluate((c: HTMLCanvasElement) => {
+    const { data, width, height } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+    const hit = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height && data[(y * width + x) * 4 + 3] > 200;
+    const r = c.getBoundingClientRect();
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (hit(x, y) && hit(x - 4, y) && hit(x + 4, y) && hit(x, y - 4) && hit(x, y + 4)) return { x: r.left + (x * r.width) / width, y: r.top + (y * r.height) / height };
+    return null;
+  });
+  expect(at).not.toBeNull();
+  await page.mouse.click(at!.x, at!.y);
   await expect(page.locator('.leaflet-popup-content a')).toBeVisible();
 
   await page.getByRole('button', { name: 'Ma', exact: true }).click();

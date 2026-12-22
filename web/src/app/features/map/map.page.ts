@@ -127,7 +127,7 @@ export function buildMapView(data: MapDataDto | null, f: { technicianId: string;
         <div class="ms-auto small ff-muted text-end" data-testid="map-summary" aria-live="polite">
           @if (data(); as d) {
             <strong>{{ view().markers.length }}</strong> munka a térképen
-            @if (d.missingGeo) { · <span data-testid="map-missing">{{ d.missingGeo }} koordináta nélkül</span> }
+            @if (missing(); as n) { · <span data-testid="map-missing">{{ n }} koordináta nélkül</span> }
             <br />Adatok: {{ d.builtAt | huDateTime }}
           } @else if (busy()) { Betöltés… }
         </div>
@@ -186,6 +186,12 @@ export class MapPage implements OnDestroy {
   protected readonly canRefresh = computed(() => this.session.has('dispatcher'));
   protected readonly statusOptions = computed<MapStatus[]>(() => (this.date() ? ['scheduled', 'in_progress', 'completed'] : [...MAP_STATUSES]));
   protected readonly view = computed(() => buildMapView(this.data(), { technicianId: this.technicianId(), statuses: this.statuses() }));
+  /** Napi nézetben csak az aznapi, a szűrőknek megfelelő kiszállások közül hiányzók száma. */
+  protected readonly missing = computed(() => {
+    const d = this.data();
+    if (!d?.day) return d?.missingGeo ?? 0;
+    return this.view().routes.reduce((n, r) => n + r.stops - r.path.length, 0);
+  });
   protected readonly techOptions = computed(() => {
     const d = this.data();
     const m = new Map<string, string>();
@@ -257,7 +263,7 @@ export class MapPage implements OnDestroy {
   private async initMap() {
     const mod = await import('leaflet');
     const L = (this.L = ((mod as unknown as { default?: typeof Leaflet }).default ?? mod) as typeof Leaflet);
-    this.map = L.map(this.mapEl().nativeElement, { center: HU_CENTER, zoom: 7, zoomControl: true });
+    this.map = L.map(this.mapEl().nativeElement, { center: HU_CENTER, zoom: 7, zoomControl: true, preferCanvas: true });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-közreműködők',

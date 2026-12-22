@@ -1,6 +1,9 @@
-import { Component, input, output } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, input, linkedSignal, output, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { WorkOrder } from '@shared';
+
+/** Ennyi kártya kerül egyszerre a képernyőre; görgetéskor jön a következő adag (több száz kártya egyszerre lassan rajzolódik ki). */
+const QUEUE_CHUNK = 30;
 
 /** „Ütemezésre vár” várólista (jobb oldali panel, összecsukható; összecsukva is látszik a darabszám). */
 @Component({
@@ -23,7 +26,7 @@ import type { WorkOrder } from '@shared';
           <p class="ff-muted small"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Betöltés…</p>
         } @else {
           <ul class="ff-queue-list" aria-labelledby="queue-title">
-            @for (w of jobs(); track w.id) {
+            @for (w of shown(); track w.id) {
               <li class="ff-job" [class.selected]="selectedId() === w.id" [attr.data-job-id]="w.id">
                 <div class="ff-job-main">
                   <span class="ff-job-grip" aria-hidden="true" title="Húzd a naptárba" (pointerdown)="dragStart.emit({ job: w, event: $event })"><i class="bi bi-grip-vertical"></i></span>
@@ -47,6 +50,9 @@ import type { WorkOrder } from '@shared';
               <li class="ff-muted small py-2">Nincs ütemezésre váró munka{{ scopeNote() ? ' ezen a területen' : '' }}.</li>
             }
           </ul>
+          @if (shown().length < jobs().length) {
+            <button #more type="button" class="btn btn-sm btn-ff w-100 mt-2" data-testid="queue-more" (click)="showMore()">További munkák ({{ jobs().length - shown().length }})</button>
+          }
         }
       </div>
     }
@@ -59,6 +65,32 @@ export class QueueComponent {
   selectedId = input<string | null>(null);
   placingId = input<string | null>(null);
   scopeNote = input<string>('');
+
+  /** A lista elejétől indul, ha a szűrés változik vagy a panel összecsukódik; az adatfrissítés nem ugrasztja vissza. */
+  private readonly limit = linkedSignal({ source: () => `${this.scopeNote()}|${this.collapsed()}`, computation: () => QUEUE_CHUNK });
+  protected readonly shown = computed(() => this.jobs().slice(0, this.limit()));
+  private readonly more = viewChild<ElementRef<HTMLElement>>('more');
+
+  constructor() {
+    if (typeof IntersectionObserver === 'undefined') return;
+    let io: IntersectionObserver | undefined;
+    inject(DestroyRef).onDestroy(() => io?.disconnect());
+    // Minden adag után újra megfigyeljük a gombot: ha még mindig látszik, jön a következő adag.
+    effect(() => {
+      this.shown();
+      const el = this.more()?.nativeElement;
+      io?.disconnect();
+      if (!el) return;
+      // Asztali nézetben a panel görget (előretöltéssel), keskeny képernyőn az egész oldal.
+      const body = el.parentElement!;
+      const root = body.scrollHeight > body.clientHeight + 1 ? body : null;
+      io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) this.showMore(); }, { root, rootMargin: '400px 0px' });
+      io.observe(el);
+    });
+  }
+  showMore() {
+    this.limit.update((n) => n + QUEUE_CHUNK);
+  }
 
   toggleCollapse = output<void>();
   pick = output<{ job: WorkOrder; el: HTMLElement }>();

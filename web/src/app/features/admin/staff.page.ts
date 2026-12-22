@@ -14,7 +14,7 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
   selector: 'ff-staff-page',
   imports: [ReactiveFormsModule, FormsModule, NgTemplateOutlet, PageHeaderComponent, ...UI],
   template: `
-    <div class="container ff-main">
+    <div class="container-xxl ff-main ff-staff">
       <ff-page-header title="Munkatársak és hozzáférések" description="Szerepkörök, hozzáférés és meghívók. A meghívott a jelszóbeállító linken állítja be a jelszavát." />
       <ng-template #setupBox let-s>
         <div class="ff-card ff-setup-box" role="status" data-testid="setup-link">
@@ -37,7 +37,7 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
           @else {
             <ff-pager [total]="users()!.length" [filtered]="users()!.length" [size]="pageSize" unit="munkatárs" [(page)]="page" />
             <div class="table-responsive ff-card p-0">
-              <table class="table align-middle mb-0">
+              <table class="table align-middle mb-0 ff-staff-table">
                 <thead><tr><th>Név / e-mail</th><th>Szerepkörök</th><th>Hozzáférés</th><th></th></tr></thead>
                 <tbody>
                   @for (u of paged(); track u.uid) {
@@ -50,16 +50,17 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
                           <button type="button" class="btn btn-sm btn-link" (click)="editing.set(null)">Mégse</button>
                         } @else {
                           <strong>{{ u.displayName }}</strong><br /><span class="small ff-muted">{{ u.email || 'nincs e-mail-cím' }}</span>
-                          <br /><button type="button" class="btn btn-sm btn-link px-0" (click)="startEdit(u)">Név / e-mail szerkesztése</button>
+                          <br /><button type="button" class="btn btn-sm btn-link p-0 text-nowrap" (click)="startEdit(u)">Név / e-mail szerkesztése</button>
                         }
                       </td>
-                      <td>
+                      <td><div class="ff-staff-roles">
                         @for (r of roles; track r) {
-                          <div class="form-check form-check-inline small">
+                          <div class="form-check mb-0 small">
                             <input class="form-check-input" type="checkbox" [id]="u.uid + r" [checked]="draft(u).includes(r)" (change)="toggleRole(u, r)" />
                             <label class="form-check-label" [for]="u.uid + r">{{ roleLabels[r] }}</label>
                           </div>
                         }
+                        </div>
                       </td>
                       <td>
                         <div class="form-check form-switch">
@@ -100,6 +101,16 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
         </div>
       </div>
     </div>
+  `,
+  styles: `
+    /* Állandó oszlopszélességek: lapozáskor ne ugráljanak az oszlopok, a hosszú név férjen el. */
+    .ff-staff { max-width: 1640px; }
+    .ff-staff-table { table-layout: fixed; min-width: 800px; }
+    .ff-staff-table th:nth-child(1) { width: 205px; }
+    .ff-staff-table th:nth-child(3) { width: 145px; }
+    .ff-staff-table th:nth-child(4) { width: 240px; }
+    .ff-staff-table td:first-child { overflow-wrap: anywhere; }
+    .ff-staff-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: .15rem .5rem; }
   `,
 })
 export class StaffPage {

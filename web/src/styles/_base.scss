@@ -70,6 +70,14 @@ a { color: var(--ff-link); }
 
 .form-control, .form-select { background-color: var(--ff-surface); border-color: var(--ff-border-strong); color: var(--ff-text); }
 .form-control::placeholder { color: var(--ff-text-muted); }
+.form-check-input { border-color: var(--ff-border-strong); }
+// Sötét témában a petrol kitöltés beleolvadna a háttérbe: menta kitöltés, sötét pipa és kapcsolófej.
+[data-bs-theme='dark'] {
+  .form-check-input { background-color: var(--ff-surface-3); border-color: var(--ff-text-muted); }
+  .form-check-input:checked { background-color: var(--ff-accent); border-color: var(--ff-accent); }
+  .form-check-input:checked[type='checkbox']:not([role='switch']) { --bs-form-check-bg-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23102B30' stroke-linecap='round' stroke-linejoin='round' stroke-width='3.5' d='m6 10 3 3 6-6'/%3e%3c/svg%3e"); }
+  .form-switch .form-check-input:checked { --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23102B30'/%3e%3c/svg%3e"); }
+}
 .form-label { font-weight: 500; }
 .form-text { color: var(--ff-text-muted); }
 
