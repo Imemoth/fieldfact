@@ -80,7 +80,8 @@ export { MapLinkComponent } from './map-link.component';
 export { PagerComponent, pageOf } from './pager.component';
 import { PagerComponent } from './pager.component';
 import { MapLinkComponent } from './map-link.component';
-export const UI = [MapLinkComponent, PagerComponent, LoadingComponent, EmptyComponent, ErrorComponent, StatusBadgeComponent, HuDatePipe, HuTimePipe, HuDateTimePipe, HuRangePipe];
+import { LinkedTextComponent } from './linked-text.component';
+export const UI = [LinkedTextComponent, MapLinkComponent, PagerComponent, LoadingComponent, EmptyComponent, ErrorComponent, StatusBadgeComponent, HuDatePipe, HuTimePipe, HuDateTimePipe, HuRangePipe];
 
 /** Fájl letöltése a böngészőben. */
 export function downloadBlob(blob: Blob, filename: string) {

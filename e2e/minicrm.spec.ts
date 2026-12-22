@@ -62,6 +62,7 @@ test('MiniCRM: admin párosít, szinkronizál; a munkalap MiniCRM-jelöléssel, 
   await expect(dp.getByText('MiniCRM · #900001')).toBeVisible();
   await expect(dp.getByRole('link', { name: 'Megnyitás a MiniCRM-ben' })).toHaveAttribute('href', /#Project-71\/900001$/);
   await expect(dp.getByRole('button', { name: /Foglalási link küldése/ })).toHaveCount(0);
+  await expect(dp.locator('ff-linked-text a')).toHaveAttribute('href', /#Project-71\/900001$/);
   await expect(dp.getByText('a kapcsolattartó adatai nem kerülnek át')).toBeVisible();
   await expect(dp.locator('body')).not.toContainText('+3630');
   await dp.screenshot({ path: `${SHOTS}/minicrm-02-munkalap.png`, fullPage: true });

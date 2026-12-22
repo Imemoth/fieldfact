@@ -46,7 +46,7 @@ import { UI, downloadBlob } from '../../ui/ui';
         <section class="ff-card mb-3" aria-labelledby="v-task">
           <h2 id="v-task" class="ff-group-title"><i class="bi bi-tools" aria-hidden="true"></i>Feladat</h2>
           <div class="fw-semibold">{{ v.snapshot.serviceName }} ({{ v.snapshot.durationMinutes }} perc)</div>
-          <div class="ff-pre">{{ v.snapshot.description || '–' }}</div>
+          <div class="ff-pre"><ff-linked-text [text]="v.snapshot.description" /></div>
           @if (v.previousVisits.length) {
             <h3 class="h6 mt-3">Korábbi kiszállások</h3>
             @for (p of v.previousVisits; track $index) {

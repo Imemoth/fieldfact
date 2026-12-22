@@ -107,7 +107,7 @@ import { minicrmContactUrl } from '../../core/minicrm-links';
                 <h2 id="g-task" class="ff-group-title"><i class="bi bi-tools" aria-hidden="true"></i>Feladat</h2>
                 <div class="fw-semibold">{{ w.snapshot.serviceName }}</div>
                 <div class="small ff-muted mb-2">{{ w.snapshot.durationMinutes }} perc munka + {{ w.snapshot.travelBufferMinutes }} perc utazás</div>
-                <div class="ff-pre">{{ w.snapshot.description || '–' }}</div>
+                <div class="ff-pre"><ff-linked-text [text]="w.snapshot.description" /></div>
                 <div class="small ff-muted mt-2">Létrehozta: {{ w.createdByName }}, {{ w.createdAt | huDateTime }}</div>
                 @if (canEdit()) {
                   <details class="mt-3">
