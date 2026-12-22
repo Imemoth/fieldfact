@@ -7,7 +7,7 @@ import { OperationsApi, StaffRepository } from '../../core/ports';
 import { SessionService } from '../../core/session.service';
 import { ToastService } from '../../core/toast.service';
 import { errorText } from '../../core/errors';
-import { UI } from '../../ui/ui';
+import { UI, pageOf } from '../../ui/ui';
 import { PageHeaderComponent } from '../../ui/page-header.component';
 
 @Component({
@@ -35,11 +35,12 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
           }
           @if (users() === undefined) { <ff-loading /> }
           @else {
+            <ff-pager [total]="users()!.length" [filtered]="users()!.length" [size]="pageSize" unit="munkatárs" [(page)]="page" />
             <div class="table-responsive ff-card p-0">
               <table class="table align-middle mb-0">
                 <thead><tr><th>Név / e-mail</th><th>Szerepkörök</th><th>Hozzáférés</th><th></th></tr></thead>
                 <tbody>
-                  @for (u of users(); track u.uid) {
+                  @for (u of paged(); track u.uid) {
                     <tr>
                       <td>
                         @if (editing() === u.uid) {
@@ -78,6 +79,7 @@ import { PageHeaderComponent } from '../../ui/page-header.component';
                 </tbody>
               </table>
             </div>
+            <ff-pager [total]="users()!.length" [filtered]="users()!.length" [size]="pageSize" unit="munkatárs" [(page)]="page" />
           }
           @if (error()) { <div class="alert alert-danger mt-3" role="alert">{{ error() }}</div> }
         </div>
@@ -108,6 +110,9 @@ export class StaffPage {
   protected readonly roles = ROLES;
   protected readonly roleLabels = ROLE_LABELS;
   protected readonly users = toSignal(this.staff.users());
+  protected readonly pageSize = 25;
+  protected readonly page = signal(0);
+  protected readonly paged = computed(() => pageOf(this.users() ?? [], this.page(), this.pageSize));
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   private readonly drafts = signal<Record<string, Role[]>>({});
@@ -178,10 +183,10 @@ export class StaffPage {
   }
   /** Levélküldés nélküli üzemben (éles) a szerver a linket adja vissza: az admin juttatja el. */
   protected readonly setup = signal<{ email: string; link: string } | null>(null);
-  /** A link doboza a munkatárs sora alatt jelenik meg; ha (még) nincs ilyen sor, a táblázat fölött. */
+  /** A link doboza a munkatárs sora alatt jelenik meg; ha az oldalon nincs ilyen sor, a táblázat fölött. */
   protected readonly rowHasSetup = computed(() => {
     const s = this.setup();
-    return !!s && !!this.users()?.some((u) => u.email === s.email);
+    return !!s && this.paged().some((u) => u.email === s.email);
   });
   private afterLink(email: string, link: string | undefined, sentText: string) {
     if (link) {
