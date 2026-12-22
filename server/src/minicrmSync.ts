@@ -6,6 +6,8 @@
 import type { DocumentSnapshot } from './lib/db';
 import { timingSafeEqual } from 'node:crypto';
 import {
+  DEFAULT_SERVICE_RULES,
+  MINICRM_SERVICES,
   MINICRM_STATUS_LABELS,
   MINICRM_CATEGORY_ID,
   MINICRM_SYNC_STATUS_IDS,
@@ -21,6 +23,7 @@ import {
   pairingNameKey,
   type MiniCrmContact,
   type MiniCrmProject,
+  type ServiceRules,
   type SyncedJob,
   type TechnicianRef,
   isDeletedProject,
@@ -68,6 +71,7 @@ const emptySummary = (): SyncSummary => ({ created: 0, updated: 0, unchanged: 0,
 interface Ctx {
   api: MiniCrmApi;
   techByMinicrmId: Map<string, TechnicianRef>;
+  rules: Map<string, ServiceRules>;
   contacts: Map<string, MiniCrmContact | null>;
   summary: SyncSummary;
   baseUrl: string;
@@ -84,6 +88,18 @@ async function loadPairings(): Promise<Map<string, TechnicianRef>> {
     const ref = { id: d.id, name: String(d.data().displayName ?? '') };
     map.set(minicrmUserId, ref);
     if (ref.name) map.set(pairingNameKey(ref.name), ref);
+  }
+  return map;
+}
+
+/** A MiniCRM munkatípusainak szabályai. A hiányzó típust alapértékkel felveszi; a beállított értékeket sosem írja felül. */
+async function loadServiceRules(): Promise<Map<string, ServiceRules>> {
+  const docs = new Map((await col.services().where('source', '==', SOURCE).get()).docs.map((d) => [d.id, d.data()]));
+  const map = new Map<string, ServiceRules>();
+  for (const sv of MINICRM_SERVICES) {
+    const d = docs.get(sv.id);
+    if (!d) await col.services().doc(sv.id).set({ name: sv.name, ...DEFAULT_SERVICE_RULES, active: true, source: SOURCE });
+    map.set(sv.id, d ? { durationMinutes: Number(d.durationMinutes), travelBufferMinutes: Number(d.travelBufferMinutes), requiredSkillIds: (d.requiredSkillIds ?? []) as string[] } : DEFAULT_SERVICE_RULES);
   }
   return map;
 }
@@ -115,6 +131,7 @@ async function syncProject(ctx: Ctx, projectId: string, statusId: string, given?
     const mapCtx = {
       contact,
       technicianFor: (id: string) => ctx.techByMinicrmId.get(id) ?? ctx.techByMinicrmId.get(pairingNameKey(id)) ?? null,
+      rulesFor: (id: string) => ctx.rules.get(id),
       minicrmUrl: projectUrl(ctx.baseUrl, ctx.systemId, projectId),
     };
     const jobs: SyncedJob[] = [];
@@ -172,8 +189,8 @@ function snapshotOf(job: SyncedJob) {
     accessNotes: job.site.accessNotes,
     serviceName: job.service.name,
     durationMinutes: job.service.durationMinutes,
-    travelBufferMinutes: 0,
-    requiredSkillIds: [] as string[],
+    travelBufferMinutes: job.service.travelBufferMinutes,
+    requiredSkillIds: job.service.requiredSkillIds,
     // Személyes adat nem kerül át (felhasználói döntés): nincs kapcsolattartó.
     contactName: '',
     contactEmail: '',
@@ -226,8 +243,6 @@ export async function upsertJob(job: SyncedJob): Promise<{ action: ReturnType<ty
       },
       { merge: true },
     );
-    // Inaktív szolgáltatás: kézi munkalap-felvételnél nem jelenik meg választhatóként.
-    tx.set(col.services().doc(job.service.id), { name: job.service.name, durationMinutes: 120, travelBufferMinutes: 0, requiredSkillIds: [], active: false, source: SOURCE }, { merge: true });
 
     const snapshot = snapshotOf(job);
     const external = {
@@ -270,7 +285,7 @@ export async function upsertJob(job: SyncedJob): Promise<{ action: ReturnType<ty
       const others = booked.filter((b) => b.visitId !== visitRef.id);
       if (others.some((b) => b.start < end && start < b.end)) warnings.push(`${number}: ütközés ${t.name} naptárában (${formatRangeHu(start, end)}) – a MiniCRM szerinti időpont megtartva.`);
       if (oldVisit) {
-        tx.update(visitRef, { technicianId: t.id, technicianName: t.name, start: msToTs(start), end: msToTs(end), localDate: newDate, travelBufferMinutes: 0, postalCode: job.site.postalCode, snapshot, updatedAt: now });
+        tx.update(visitRef, { technicianId: t.id, technicianName: t.name, start: msToTs(start), end: msToTs(end), localDate: newDate, travelBufferMinutes: job.service.travelBufferMinutes, postalCode: job.site.postalCode, snapshot, updatedAt: now });
       } else {
         const previousVisits = (prevVisits?.docs ?? [])
           .map((d) => d.data())
@@ -287,7 +302,7 @@ export async function upsertJob(job: SyncedJob): Promise<{ action: ReturnType<ty
           technicianName: t.name,
           start: msToTs(start),
           end: msToTs(end),
-          travelBufferMinutes: 0,
+          travelBufferMinutes: job.service.travelBufferMinutes,
           localDate: newDate,
           status: 'scheduled',
           outcome: null,
@@ -444,7 +459,7 @@ export async function runMinicrmSyncOnce(opts: RunOptions): Promise<SyncSummary 
   if (full && !(await acquireLease(opts.trigger, leaseMs))) return { ...summary, runId: '', skipped: true };
   try {
     const api = opts.api ?? miniCrmClient(cfg);
-    const ctx: Ctx = { api, techByMinicrmId: await loadPairings(), contacts: new Map(), summary, baseUrl: cfg.baseUrl, systemId: cfg.systemId };
+    const ctx: Ctx = { api, techByMinicrmId: await loadPairings(), rules: await loadServiceRules(), contacts: new Map(), summary, baseUrl: cfg.baseUrl, systemId: cfg.systemId };
     const targets: { id: string; statusId: string; data?: MiniCrmProject }[] = [];
     if (opts.project) targets.push(opts.project);
     else {
@@ -497,7 +512,7 @@ export async function refreshProjectQuiet(projectId: string, actorName: string, 
   const cfg = minicrmConfig();
   const summary = emptySummary();
   const client = api ?? miniCrmClient(cfg);
-  const ctx: Ctx = { api: client, techByMinicrmId: await loadPairings(), contacts: new Map(), summary, baseUrl: cfg.baseUrl, systemId: cfg.systemId };
+  const ctx: Ctx = { api: client, techByMinicrmId: await loadPairings(), rules: await loadServiceRules(), contacts: new Map(), summary, baseUrl: cfg.baseUrl, systemId: cfg.systemId };
   const startedAt = Date.now();
   const project = await client.getProject(projectId);
   // Az egy adatlapos lekérés a státusz NEVÉT adja (pl. „Telepítőhöz rendelve”), a lista az azonosítóját.

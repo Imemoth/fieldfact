@@ -136,5 +136,21 @@ export function estimateSeconds(a: GeoPoint, b: GeoPoint): number {
 
 /** Geokódoláshoz használt címszöveg (irányítószám, település, utca). */
 export function geocodeQuery(site: { postalCode?: string; city?: string; street?: string }): string {
-  return [[site.postalCode, site.city].filter(Boolean).join(' '), site.street].filter((s) => s && String(s).trim()).join(', ').trim();
+  // „Gulner Gyula u.2” → „Gulner Gyula utca 2”: a címkereső a rövidítést nem ismeri fel.
+  const street = String(site.street ?? '').replace(/(\s)u\.\s*(?=\d|$)/i, '$1utca ').replace(/(\s)krt\.\s*(?=\d|$)/i, '$1körút ').trim();
+  return [[site.postalCode, site.city].filter(Boolean).join(' '), street].filter(Boolean).join(', ').trim();
+}
+
+/** A budapesti kerületek közelítő középpontja (I–XXIII.). */
+const BUDAPEST_DISTRICTS: [number, number][] = [
+  [47.497, 19.035], [47.535, 18.99], [47.567, 19.037], [47.567, 19.09], [47.5, 19.052], [47.508, 19.067], [47.502, 19.073], [47.489, 19.083],
+  [47.47, 19.09], [47.482, 19.145], [47.463, 19.025], [47.5, 18.985], [47.533, 19.072], [47.517, 19.108], [47.562, 19.118], [47.515, 19.172],
+  [47.48, 19.255], [47.44, 19.18], [47.455, 19.145], [47.435, 19.105], [47.425, 19.068], [47.425, 19.04], [47.395, 19.12],
+];
+/** Budapesti irányítószám (1KKx, KK = kerület) → a kerület közepe; más irányítószámnál null. */
+export function budapestDistrictGeo(postalCode: string | undefined): { geo: GeoPoint; district: number } | null {
+  const m = /^1(\d{2})\d$/.exec(String(postalCode ?? '').trim());
+  const district = m ? Number(m[1]) : 0;
+  const c = BUDAPEST_DISTRICTS[district - 1];
+  return c ? { geo: { lat: c[0], lng: c[1] }, district } : null;
 }

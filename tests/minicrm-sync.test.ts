@@ -2,7 +2,7 @@
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { demoState, startFakeMiniCrm, type FakeState } from '../scripts/fake-minicrm';
-import { workOrderDocId } from '../shared/src/minicrm';
+import { MINICRM_SERVICES, workOrderDocId } from '../shared/src/minicrm';
 import { zonedMs } from '../shared/src/time';
 import { BASE_URL, EMAIL, adminDb, capacityOf, cleanupClients, client, errorCode, reseed, workday, type Client } from './helpers';
 
@@ -88,6 +88,21 @@ describe('MiniCRM szinkron', () => {
     const s = await sync();
     expect(s).toMatchObject({ created: 0, updated: 0, unchanged: 3 });
     expect((await adminDb.collection('workOrders').where('external.source', '==', 'minicrm').get()).size).toBe(before);
+  });
+
+  it('munkatípusok: mindenből egy, a beállított értéket a szinkron nem írja felül, de a várakozó munkára alkalmazza', async () => {
+    const mine = (await adminDb.collection('services').where('source', '==', 'minicrm').get()).docs;
+    expect(mine.map((d) => d.id).sort()).toEqual(MINICRM_SERVICES.map((x) => x.id).sort());
+    const before = (await wo('900002', '7000002'))!;
+    const ref = adminDb.collection('services').doc(before.serviceId);
+    const orig = (await ref.get()).data()!;
+    await ref.update({ durationMinutes: 75, travelBufferMinutes: 20, requiredSkillIds: ['alarm'] });
+    await sync();
+    expect((await ref.get()).data()).toMatchObject({ durationMinutes: 75, travelBufferMinutes: 20, requiredSkillIds: ['alarm'] });
+    const after = (await wo('900002', '7000002'))!;
+    expect(after.snapshot).toMatchObject({ durationMinutes: 75, travelBufferMinutes: 20, requiredSkillIds: ['alarm'] });
+    await ref.update({ durationMinutes: orig.durationMinutes, travelBufferMinutes: 0, requiredSkillIds: [] });
+    await sync();
   });
 
   it('időpont-módosítás a MiniCRM-ben → a kiszállás átkerül, a kapacitás követi', async () => {

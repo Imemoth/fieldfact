@@ -4,6 +4,7 @@ import { zonedMs } from '../src/time';
 import {
   earliestArrival,
   estimateSeconds,
+  budapestDistrictGeo,
   geocodeQuery,
   haversineKm,
   isBudapestPostalCode,
@@ -63,6 +64,16 @@ describe('menetidő: segédfüggvények', () => {
   it('geokódolási címszöveg', () => {
     expect(geocodeQuery({ postalCode: '7621', city: 'Pécs', street: 'Papnövelde utca 1' })).toBe('7621 Pécs, Papnövelde utca 1');
     expect(geocodeQuery({ postalCode: '', city: '', street: '' })).toBe('');
+    expect(geocodeQuery({ postalCode: '1183', city: 'Budapest', street: 'Minta Géza u.2' })).toBe('1183 Budapest, Minta Géza utca 2');
+    expect(geocodeQuery({ postalCode: '1183', city: 'Budapest', street: 'Minta krt. 12/b' })).toBe('1183 Budapest, Minta körút 12/b');
+  });
+
+  it('budapesti kerület az irányítószámból', () => {
+    expect(budapestDistrictGeo('1183')?.district).toBe(18);
+    expect(budapestDistrictGeo('1011')?.district).toBe(1);
+    expect(budapestDistrictGeo('1239')?.district).toBe(23);
+    expect(budapestDistrictGeo('7621')).toBeNull();
+    expect(budapestDistrictGeo('1007')).toBeNull();
   });
 });
 

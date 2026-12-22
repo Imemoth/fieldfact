@@ -20,13 +20,19 @@
 | Kiszállás (`visits`) | teendő `Deadline` + `Duration`, felelős `UserId` → párosított technikus |
 | Ügyfél (`customers/minicrm_c_{ContactId}`) | cégnév; magánszemélynél „Magánszemély (MiniCRM ügyfél #…)” |
 | Objektum (`sites/minicrm_s_…`) | Felszerelési cím (`IngatlanCime`), Belaz (`Tema7`) |
-| Szolgáltatás (`services/minicrm_t_{típus}`, inaktív) | teendőtípus |
+| Szolgáltatás (`services/minicrm_t_{kulcs}`, 14 rögzített típus) | „Munka típusa” (`MunkaTipusa`), ha üres: teendőtípus |
 | Leírás | sorszám, teendőtípus, Belaz, központ típusa, berendezés, határnap, MiniCRM link |
 | `external` mező | forrás, adatlap/teendő azonosító, felelős, határnap, link, tartalomhash |
 
 Állapot: konkrét időpont + párosított telepítő → **Ütemezve**; 23:59-es határidő (csak határnap) vagy párosítatlan
 felelős → **Ütemezésre vár**. Ha a teendő lezárul vagy az adatlap kikerül a státuszból, a még el nem kezdett munkalap
 **Visszavonva** lesz (a kiszállás és a kapacitás felszabadul). Elkezdett vagy lezárt munkát a szinkron nem ír felül.
+
+Munkatípusok: mindenből egy van (`MINICRM_SERVICES`), összevont típus nem jön létre. Ha a munkalapon több típus szerepel,
+az idők összeadódnak, a pufferből a legnagyobb, a kompetenciákból mindegyik érvényes. Az időt, puffert és kompetenciát a
+Rendszerbeállítások → Szolgáltatások oldalon kell megadni; a szinkron a hiányzó típust létrehozza, a meglévőt nem írja
+felül, a módosítást a következő futás viszi át a munkákra. A MiniCRM-teendő `Duration` értéke csak konkrét időpontra
+kitűzött teendőnél marad érvényben.
 
 ## 3. Adatvédelem (felhasználói döntés: személyes adat nem kerül át)
 

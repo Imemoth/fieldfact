@@ -141,9 +141,9 @@ export function parseDeadline(raw: MiniCrmValue): ParsedDeadline | null {
   return { date: m[1], time, dateOnly: time === '23:59' || !m[2] };
 }
 
-export function todoDuration(todo: MiniCrmTodo): number {
-  const d = Number(s(todo.Duration));
-  if (!Number.isFinite(d) || d <= 0) return DEFAULT_DURATION_MIN;
+export function todoDuration(todo: MiniCrmTodo, fallback = DEFAULT_DURATION_MIN): number {
+  const given = Number(s(todo.Duration));
+  const d = Number.isFinite(given) && given > 0 ? given : fallback;
   return Math.min(MAX_DURATION, Math.max(MIN_DURATION, Math.round(d)));
 }
 
@@ -167,7 +167,10 @@ export interface SyncedJob {
   todoType: { id: string; name: string };
   customer: { id: string; name: string };
   site: { id: string; name: string; postalCode: string; city: string; street: string; accessNotes: string };
-  service: { id: string; name: string; durationMinutes: number };
+  /** A munka típusai külön-külön (egy munkán több is lehet). */
+  services: WorkService[];
+  /** A munka egésze: az első típus azonosítója, az összes típus neve, összesített idő, pufferből a legnagyobb, minden kompetencia. */
+  service: { id: string; name: string; durationMinutes: number; travelBufferMinutes: number; requiredSkillIds: string[] };
   title: string;
   description: string;
   minicrmUserId: string;
@@ -178,7 +181,20 @@ export interface SyncedJob {
   hash: string;
 }
 
+export interface WorkService {
+  id: string;
+  name: string;
+}
+/** Egy munkatípus szabályai a FieldFact beállításaiból (Rendszerbeállítások → Szolgáltatások). */
+export interface ServiceRules {
+  durationMinutes: number;
+  travelBufferMinutes: number;
+  requiredSkillIds: string[];
+}
+
 export interface MapContext {
+  /** Munkatípus → szabályok; hiányzó típusnál az alapértékek. */
+  rulesFor?: (serviceId: string) => ServiceRules | undefined;
   contact: MiniCrmContact | null;
   /** Teendő UserId → FieldFact technikus (párosítás). */
   technicianFor: (minicrmUserId: string) => TechnicianRef | null;
@@ -199,7 +215,39 @@ export function workTypeLabel(raw: MiniCrmValue): string {
     const n = Number(v);
     return MINICRM_WORK_TYPES.filter(([bit]) => (n & bit) !== 0).map(([, name]) => name).join(', ');
   }
-  return v.slice(0, 120);
+  return v.slice(0, 400);
+}
+
+/**
+ * A FieldFact munkatípusai: mindenből egy (a felhasználó kérése, 2026-12-22). Összevont típus („Akkucsere, Javítás”) nem jön
+ * létre, az ilyen munka több külön típust kap. `work`: a „Munka típusa” mező értékei, `todo`: teendőtípus, ha a mező üres.
+ */
+const SERVICE_DEFS: { key: string; name: string; work: string[]; todo: string[] }[] = [
+  { key: 'uj_telepites', name: 'Új telepítés', work: ['Új telepítés'], todo: ['1049'] },
+  { key: 'kiegeszites', name: 'Kiegészítés', work: ['Kiegészítés'], todo: ['871'] },
+  { key: 'javitas', name: 'Javítás', work: ['Javítás'], todo: ['827'] },
+  { key: 'garancialis_javitas', name: 'Garanciális javítás', work: ['Garanciális javítás (jótállás)'], todo: ['828'] },
+  { key: 'karbantartas', name: 'Karbantartás', work: ['Karbantartás Budapest', 'Karbantartás Pécs'], todo: ['826'] },
+  { key: 'akkucsere', name: 'Akkucsere', work: ['Akkucsere'], todo: [] },
+  { key: 'kozpontcsere', name: 'Központcsere', work: ['Központ Csere'], todo: [] },
+  { key: 'gsm_csere', name: '4G GSM csere', work: ['4G GSM csere'], todo: ['1069'] },
+  { key: 'programozas', name: 'Programozás', work: ['Programozás'], todo: [] },
+  { key: 'ugyeletre_kotes', name: 'Ügyeletre kötés', work: ['Ügyeletre kötés'], todo: ['871'] },
+  { key: 'ugyeleti_telefon', name: 'Ügyeleti telefon', work: ['Ügyeleti telefon'], todo: [] },
+  { key: 'liftes_munka', name: 'Liftes munka', work: [], todo: ['1104'] },
+  { key: 'szereles', name: 'Szerelés', work: [], todo: ['584'] },
+  { key: 'nincs_megadva', name: 'Nincs megadva', work: [], todo: [] },
+];
+const serviceOf = (d: (typeof SERVICE_DEFS)[number]): WorkService => ({ id: serviceDocId(d.key), name: d.name });
+export const MINICRM_SERVICES: readonly WorkService[] = SERVICE_DEFS.map(serviceOf);
+export const DEFAULT_SERVICE_RULES: ServiceRules = { durationMinutes: DEFAULT_DURATION_MIN, travelBufferMinutes: 0, requiredSkillIds: [] };
+
+/** A munkalap típusai: a „Munka típusa” mező szerint, ha az üres, a teendő típusa szerint. Mindig van legalább egy. */
+export function workServices(work: MiniCrmValue, todoTypeId: string): WorkService[] {
+  const names = new Set(workTypeLabel(work).split(',').map((x) => x.trim().toLocaleLowerCase('hu')).filter(Boolean));
+  let hits = SERVICE_DEFS.filter((d) => d.work.some((w) => names.has(w.toLocaleLowerCase('hu'))));
+  if (!hits.length) hits = SERVICE_DEFS.filter((d) => d.todo.includes(todoTypeId));
+  return (hits.length ? hits : SERVICE_DEFS.slice(-1)).map(serviceOf);
 }
 
 /** Nyitott terepi teendő nélküli munkalap: kiosztatlan munkarendelés (technikus és időpont nélkül). */
@@ -232,7 +280,12 @@ function buildJob(project: MiniCrmProject, todo: MiniCrmTodo, type: { id: string
   // Az éles MiniCRM-API a teendő UserId mezőjében a felhasználó NEVÉT adja, nem a számát: mindkettővel párosítunk.
   const technician = userId ? ctx.technicianFor(userId) : null;
   const deadline = parseDeadline(todo.Deadline);
-  const duration = todoDuration(todo);
+  const services = workServices(project.MunkaTipusa, type.id);
+  const rules = services.map((x) => ctx.rulesFor?.(x.id) ?? DEFAULT_SERVICE_RULES);
+  // Konkrét időpontra kitűzött teendőnél a MiniCRM-ben lefoglalt időtartam marad; minden másnál a munkatípusok beállított
+  // ideje adódik össze (a MiniCRM a be nem osztott teendőn is ad alapértelmezett időtartamot, az nem irányadó).
+  const typeMinutes = rules.reduce((sum, r) => sum + r.durationMinutes, 0);
+  const duration = todoDuration(deadline && !deadline.dateOnly ? todo : { ...todo, Duration: '' }, typeMinutes);
   let schedule: SyncedJob['schedule'] = null;
   if (technician && deadline && !deadline.dateOnly) {
     const start = zonedMs(deadline.date, deadline.time);
@@ -269,10 +322,15 @@ function buildJob(project: MiniCrmProject, todo: MiniCrmTodo, type: { id: string
       street: addr.street,
       accessNotes: belaz ? `Belaz: ${belaz}` : '',
     },
-    service: work
-      ? { id: serviceDocId(`mt_${fnv1a(work)}`), name: work, durationMinutes: duration }
-      : { id: serviceDocId(type.id), name: `MiniCRM: ${type.name}`, durationMinutes: duration },
-    title: `${work || type.name} – ${serial || `MiniCRM #${projectId}`}`,
+    services,
+    service: {
+      id: services[0].id,
+      name: services.map((x) => x.name).join(', '),
+      durationMinutes: duration,
+      travelBufferMinutes: Math.max(...rules.map((r) => r.travelBufferMinutes)),
+      requiredSkillIds: [...new Set(rules.flatMap((r) => r.requiredSkillIds))].sort(),
+    },
+    title: `${work ? services.map((x) => x.name).join(', ') : type.name} – ${serial || `MiniCRM #${projectId}`}`,
     description,
     minicrmUserId: userId,
     technician,

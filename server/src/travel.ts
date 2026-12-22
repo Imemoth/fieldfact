@@ -10,6 +10,7 @@ import { checkEligibility, describeIneligibility, type SchedTechnician } from '.
 import {
   earliestArrival,
   estimateSeconds,
+  budapestDistrictGeo,
   geocodeQuery,
   isValidGeo,
   pickOrigin,
@@ -59,6 +60,9 @@ export async function geocodeSite(ref: DocumentReference, d: Record<string, unkn
   let hit = await geocode(query);
   // Ha az utca nem található, legalább a település (irányítószám + város) koordinátája.
   if (!hit && (d.postalCode || d.city)) hit = await geocode([d.postalCode, d.city].filter(Boolean).join(' '), { layers: 'locality,postalcode,localadmin' });
+  // Budapesten a város közepe 10+ km-t tévedhet: utca híján az irányítószám szerinti kerület közepe a jobb közelítés.
+  const district = !hit || hit.cityOnly ? budapestDistrictGeo(String(d.postalCode ?? '')) : null;
+  if (district) hit = { geo: district.geo, label: `Budapest, ${district.district}. kerület (közelítő hely)`, confidence: 0, cityOnly: true };
   if (!hit) {
     await ref.update({ geoStatus: 'not_found', geoQuery: query, geoAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
     return null;

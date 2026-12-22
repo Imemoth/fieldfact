@@ -19,6 +19,8 @@ export interface GeocodeHit {
   label: string;
   /** ORS „confidence” 0–1. */
   confidence: number;
+  /** Csak a település (vagy annál nagyobb egység) található, az utca nem. */
+  cityOnly: boolean;
 }
 
 /** Cím → koordináta (Magyarországra szűkítve). null: nincs találat; kivétel: a szolgáltatás nem érhető el. */
@@ -30,11 +32,11 @@ export async function geocode(text: string, opts: { layers?: string } = {}): Pro
   const res = await fetch(`${baseUrl}/pelias/v1/search?${q}`, { signal: AbortSignal.timeout(8000) });
   if (res.status === 429) throw new Error('ORS: túl sok kérés (429).');
   if (!res.ok) throw new Error(`ORS geocode HTTP ${res.status}`);
-  const j = (await res.json()) as { features?: { geometry?: { coordinates?: [number, number] }; properties?: { label?: string; confidence?: number } }[] };
+  const j = (await res.json()) as { features?: { geometry?: { coordinates?: [number, number] }; properties?: { label?: string; confidence?: number; layer?: string } }[] };
   const f = j.features?.[0];
   const c = f?.geometry?.coordinates;
   if (!c || !Number.isFinite(c[0]) || !Number.isFinite(c[1])) return null;
-  return { geo: { lat: c[1], lng: c[0] }, label: String(f?.properties?.label ?? ''), confidence: Number(f?.properties?.confidence ?? 0) };
+  return { geo: { lat: c[1], lng: c[0] }, label: String(f?.properties?.label ?? ''), confidence: Number(f?.properties?.confidence ?? 0), cityOnly: ['locality', 'localadmin', 'county', 'region', 'country'].includes(f?.properties?.layer ?? '') };
 }
 
 /** Autós menetidő (másodperc) minden forrásból egy célba. A null elem: nincs útvonal. */

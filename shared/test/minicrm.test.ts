@@ -17,6 +17,10 @@ import {
   pairingNameKey,
   mapProjectWithoutTodo,
   workTypeLabel,
+  workServices,
+  MINICRM_SERVICES,
+  MINICRM_WORK_TYPES,
+  type ServiceRules,
 } from '../src/minicrm';
 import { zonedMs } from '../src/time';
 
@@ -181,9 +185,39 @@ describe('MiniCRM leképezés', () => {
     expect(workTypeLabel('80')).toBe('Javítás, Akkucsere');
     expect(workTypeLabel(0)).toBe('');
     const job = mapTodo({ ...project, MunkaTipusa: 256 }, todo, ctx())!;
-    expect(job.title.startsWith('Központ Csere – ')).toBe(true);
-    expect(job.service.name).toBe('Központ Csere');
+    expect(job.title.startsWith('Központcsere – ')).toBe(true);
+    expect(job.service.name).toBe('Központcsere');
     expect(job.description).toContain('Munkatípus: Központ Csere');
+  });
+
+  it('mindenből egy típus: az összevont érték külön típusokra bomlik, szám és szöveg egyformán', () => {
+    const names = (v: string | number, todo = '') => workServices(v, todo).map((x) => x.name);
+    expect(names('Akkucsere, Garanciális javítás (jótállás)')).toEqual(['Garanciális javítás', 'Akkucsere']);
+    expect(names('Garanciális javítás (jótállás), Javítás')).toEqual(['Javítás', 'Garanciális javítás']);
+    expect(names(80)).toEqual(['Javítás', 'Akkucsere']);
+    expect(names('Karbantartás Pécs')).toEqual(['Karbantartás']);
+    expect(names(8 + 1024)).toEqual(['Karbantartás']);
+    expect(names('', '1104')).toEqual(['Liftes munka']);
+    expect(names('', 'tipus-nelkul')).toEqual(['Nincs megadva']);
+    expect(names('Valami új típus')).toEqual(['Nincs megadva']);
+    // Minden ismert MiniCRM-érték kap típust.
+    for (const [bit] of MINICRM_WORK_TYPES) expect(names(bit)).not.toEqual(['Nincs megadva']);
+    expect(new Set(MINICRM_SERVICES.map((x) => x.id)).size).toBe(MINICRM_SERVICES.length);
+  });
+
+  it('beállított szabályok: idő összeadva, legnagyobb puffer, minden kompetencia; a MiniCRM-időtartam csak konkrét időpontnál marad', () => {
+    const rules: Record<string, ServiceRules> = {
+      minicrm_t_javitas: { durationMinutes: 90, travelBufferMinutes: 15, requiredSkillIds: ['riaszto'] },
+      minicrm_t_akkucsere: { durationMinutes: 30, travelBufferMinutes: 30, requiredSkillIds: ['riaszto', 'lift'] },
+    };
+    const c = { ...ctx(), rulesFor: (id: string) => rules[id] };
+    const job = mapTodo({ ...project, MunkaTipusa: 80 }, { ...todo, Duration: '0' }, c)!;
+    expect(job.service).toMatchObject({ name: 'Javítás, Akkucsere', durationMinutes: 120, travelBufferMinutes: 30, requiredSkillIds: ['lift', 'riaszto'] });
+    expect(mapTodo({ ...project, MunkaTipusa: 80 }, { ...todo, Duration: '45', Deadline: '2026-12-22 08:00:00' }, c)!.service.durationMinutes).toBe(45);
+    expect(mapTodo({ ...project, MunkaTipusa: 80 }, { ...todo, Duration: '45', Deadline: '2026-12-22 23:59:59' }, c)!.service.durationMinutes).toBe(120);
+    // A szabály módosítása a következő szinkronnál frissíti a munkát.
+    rules.minicrm_t_javitas.durationMinutes = 60;
+    expect(mapTodo({ ...project, MunkaTipusa: 80 }, { ...todo, Duration: '0' }, c)!.hash).not.toBe(job.hash);
   });
 });
 
