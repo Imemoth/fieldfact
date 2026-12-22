@@ -80,15 +80,17 @@ Az integrációs és böngészős próbák törlik a helyi adatokat. A MiniCRM-e
 
 - **Bemutatóadatok üres adatbázisba:** `supabase/demo.sql` (fiktív ügyfelek és munkatársak, belépési fiók nélkül).
 
-### Ütemezett szinkron (nincs bekapcsolva)
+### Ütemezett szinkron
 
-A Vercel ingyenes csomagja napi egy ütemezett futást enged. Sűrűbb szinkronhoz a Supabase `pg_cron` és `pg_net` bővítménye hívhatja a végpontot:
+A Vercel ingyenes csomagja napi egy ütemezett futást enged. Ezért a Supabase `pg_cron` és `pg_net` bővítménye hívja a végpontot. A titkok a Supabase Vaultban vannak; a belépővédelmen a Vercel „Protection Bypass for Automation” titka engedi át a hívást (UTC szerinti ütemezés):
 
 ```sql
-select cron.schedule('fieldfact-minicrm', '*/30 6-19 * * *', $$
+select cron.schedule('fieldfact-minicrm', '*/10 4-19 * * *', $$
   select net.http_post(
     url := 'https://<cím>/api/cron/minicrm-sync',
-    headers := jsonb_build_object('X-FieldFact-Token', (select decrypted_secret from vault.decrypted_secrets where name = 'fieldfact_cron_token')))
+    headers := jsonb_build_object(
+      'X-FieldFact-Token', (select decrypted_secret from vault.decrypted_secrets where name = 'fieldfact_cron_token'),
+      'x-vercel-protection-bypass', (select decrypted_secret from vault.decrypted_secrets where name = 'fieldfact_vercel_bypass')))
 $$);
 ```
 
@@ -96,6 +98,6 @@ Egy teljes futás legfeljebb négy percig dolgozik; ami nem fér bele, a követk
 
 ## 7. Ismert korlátok
 
-- A Vercel belépővédelme (Deployment Protection) mellett csak a Vercel-csapat tagjai nyitják meg a címet, és a külső hívások (Make, `pg_cron`) sem jutnak be. Éles használat előtt ki kell kapcsolni, vagy saját domaint kell bekötni.
+- A Vercel belépővédelme (Deployment Protection) mellett csak a Vercel-csapat tagjai nyitják meg a címet, és a külső hívások (Make) sem jutnak be, kivéve a fenti titokkal érkezőt. Éles használat előtt ki kell kapcsolni, vagy saját domaint kell bekötni.
 - A Vercel ingyenes (Hobby) csomagja üzleti használatra nem engedélyezett.
 - A Supabase ingyenes projektje egy hét tétlenség után leáll, és nincs benne automatikus mentés.

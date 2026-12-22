@@ -16,6 +16,8 @@ export interface FakeTodo {
 export interface FakeProject {
   Id: string;
   CategoryId: string;
+  /** Csak az UpdatedSince szűrő próbájához; hiányában mindig módosultnak számít. */
+  UpdatedAt?: string;
   StatusId: string;
   ContactId: string;
   Name: string;
@@ -93,7 +95,7 @@ export function startFakeMiniCrm(state: FakeState, port = 9988): Promise<Server>
     if (kind === 'Project' && !id) {
       const statusId = url.searchParams.get('StatusId');
       const page = Number(url.searchParams.get('Page') ?? 0);
-      const all = [...state.projects.values()].filter((p) => (!statusId || p.StatusId === statusId) && p.CategoryId === (url.searchParams.get('CategoryId') ?? p.CategoryId));
+      const all = [...state.projects.values()].filter((p) => (!statusId || p.StatusId === statusId) && (p.UpdatedAt ?? '9999') >= (url.searchParams.get('UpdatedSince') ?? '') && p.CategoryId === (url.searchParams.get('CategoryId') ?? p.CategoryId));
       const slice = all.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
       return send(200, {
         Count: all.length,

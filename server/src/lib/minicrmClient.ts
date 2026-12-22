@@ -28,7 +28,8 @@ export interface ProjectListItem {
 }
 
 export interface MiniCrmApi {
-  listProjects(statusId: string): Promise<ProjectListItem[]>;
+  /** `updatedSince` (epoch ms): csak az azóta módosult adatlapok. */
+  listProjects(statusId: string, updatedSince?: number): Promise<ProjectListItem[]>;
   getProject(id: string): Promise<MiniCrmProject>;
   listOpenTodos(projectId: string): Promise<MiniCrmTodo[]>;
   getTodo(id: string): Promise<MiniCrmTodo>;
@@ -91,11 +92,13 @@ export function miniCrmClient(cfg: MiniCrmConfig, fetchImpl: typeof fetch = fetc
   };
 
   return {
-    async listProjects(statusId) {
+    async listProjects(statusId, updatedSince) {
+      // A MiniCRM helyi (budapesti) időt vár: „2026-12-22 12:00:00”.
+      const since: Record<string, string> = updatedSince ? { UpdatedSince: new Date(updatedSince).toLocaleString('sv-SE', { timeZone: 'Europe/Budapest' }) } : {};
       const out: ProjectListItem[] = [];
       let seen = 0;
       for (let page = 0; page < MAX_PAGES; page++) {
-        const r = await get<{ Count?: number; Results?: unknown }>('Project', { CategoryId: '71', StatusId: statusId, Page: String(page) });
+        const r = await get<{ Count?: number; Results?: unknown }>('Project', { CategoryId: '71', StatusId: statusId, Page: String(page), ...since });
         const raw = values<Record<string, unknown>>(r.Results);
         seen += raw.length;
         // A törölt adatlapokat (Deleted = 1) az API is listázza: ezek nem valós munkák.

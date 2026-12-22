@@ -1,9 +1,10 @@
 /** MiniCRM Munkalap → FieldFact szinkron (docs/MINICRM-SYNC.md), hamis MiniCRM szerverrel. */
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { demoState, startFakeMiniCrm, type FakeState } from '../scripts/fake-minicrm';
+import { FAKE_AUTH, demoState, startFakeMiniCrm, type FakeState } from '../scripts/fake-minicrm';
 import { MINICRM_SERVICES, workOrderDocId } from '../shared/src/minicrm';
 import { orderTargets } from '../server/src/minicrmSync';
+import { miniCrmClient } from '../server/src/lib/minicrmClient';
 import { zonedMs } from '../shared/src/time';
 import { BASE_URL, EMAIL, adminDb, capacityOf, cleanupClients, client, errorCode, reseed, workday, type Client } from './helpers';
 
@@ -116,6 +117,15 @@ describe('MiniCRM szinkron', () => {
     expect(Object.keys(before)).toEqual(expect.arrayContaining(['900001', '900002', '900003']));
     await sync();
     expect((await checked())['900001']).toBeGreaterThan(before['900001']);
+    // Az előző futás óta módosult adatlap a sor elejére kerül, és ez akkor is megmarad, ha nem fér az időkeretbe.
+    const { runMinicrmSyncOnce } = await import('../server/src/minicrmSync');
+    for (const [id, p] of state.projects) p.UpdatedAt = id === '900002' ? '9999-01-01 00:00:00' : '2020-01-01 00:00:00';
+    const asked: string[] = [];
+    const real = miniCrmClient({ baseUrl: 'http://127.0.0.1:9988', ...FAKE_AUTH });
+    await runMinicrmSyncOnce({ trigger: 'manual', actorName: 'teszt', api: { ...real, getProject: (id) => (asked.push(id), real.getProject(id)) } });
+    expect(asked[0]).toBe('900002');
+    for (const p of state.projects.values()) delete p.UpdatedAt;
+    await sync(); // a helyi futás más MiniCRM-címmel képzett linkjeinek visszaállítása
   });
 
   it('időpont-módosítás a MiniCRM-ben → a kiszállás átkerül, a kapacitás követi', async () => {

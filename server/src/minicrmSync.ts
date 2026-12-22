@@ -42,6 +42,8 @@ import { geocodePendingSites } from './travel';
 export const minicrmActor: EventActor = { type: 'system', name: 'MiniCRM szinkron' };
 const SOURCE = 'minicrm';
 const LEASE_MS = 9 * 60_000;
+/** Átfedés az egymást követő „mi módosult” lekérdezések közt (óraeltérés, futás közbeni módosítás). */
+const UPDATED_MARGIN_MS = 5 * 60_000;
 
 export function minicrmConfig() {
   return {
@@ -466,6 +468,7 @@ export async function runMinicrmSyncOnce(opts: RunOptions): Promise<SyncSummary 
   const leaseMs = opts.budgetMs ? opts.budgetMs + 2 * 60_000 : LEASE_MS;
   if (full && !(await acquireLease(opts.trigger, leaseMs))) return { ...summary, runId: '', skipped: true };
   let checked: Record<string, number> | null = null;
+  let updatedSince: number | null = null;
   try {
     const api = opts.api ?? miniCrmClient(cfg);
     const ctx: Ctx = { api, techByMinicrmId: await loadPairings(), rules: await loadServiceRules(), contacts: new Map(), summary, baseUrl: cfg.baseUrl, systemId: cfg.systemId };
@@ -481,7 +484,24 @@ export async function runMinicrmSyncOnce(opts: RunOptions): Promise<SyncSummary 
       for (const id of gone) targets.push({ id, statusId: 'out_of_scope' });
       // Egy futás időkerete nem elég az összesre (a MiniCRM-hívások száma korlátozott): a futások körforgásban haladnak.
       const known = new Set(synced.map((e) => String(e.data.external.projectId)));
-      checked = ((await col.syncState().doc('minicrm').get()).data()?.checked ?? {}) as Record<string, number>;
+      const st = (await col.syncState().doc('minicrm').get()).data();
+      checked = { ...((st?.checked ?? {}) as Record<string, number>) };
+      // A listából kikerültek (visszavonás, MiniCRM-hívás nélkül) és az előző futás óta módosultak a sor elejére kerülnek.
+      const front = new Set(gone);
+      if (st?.updatedSince) {
+        try {
+          const since = tsToMs(st.updatedSince) - UPDATED_MARGIN_MS;
+          const changed: string[] = [];
+          for (const statusId of MINICRM_SYNC_STATUS_IDS) changed.push(...(await api.listProjects(statusId, since)).map((p) => p.Id));
+          // Ha a szűrő szinte mindent visszaad (tömeges módosítás), marad a körforgás.
+          if (changed.length <= Math.max(50, targets.length / 2)) for (const id of changed) front.add(id);
+        } catch (e) {
+          summary.warnings.push(`A módosult adatlapok lekérdezése sikertelen: ${(e as Error).message}`);
+        }
+      }
+      // Mentve is előre kerülnek: ami most nem fér bele az időkeretbe, a következő futást kezdi.
+      for (const id of front) if (known.has(id)) checked[id] = 1;
+      updatedSince = startedAt;
       // Egy adatlap csak egyszer (a lista lapozása átfedhet, és a „kikerült” lista is tartalmazhatja).
       const seen = new Set<string>();
       const unique = orderTargets(targets, known, checked).filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true)));
@@ -502,7 +522,7 @@ export async function runMinicrmSyncOnce(opts: RunOptions): Promise<SyncSummary 
       const next: Record<string, number> = {};
       for (const t of targets) if (checked[t.id]) next[t.id] = checked[t.id];
       for (const id of done) next[id] = now;
-      await col.syncState().doc('minicrm').set({ checked: next }, { merge: true });
+      await col.syncState().doc('minicrm').set({ checked: next, updatedSince: msToTs(updatedSince ?? startedAt) }, { merge: true });
     }
     if (skipped) summary.errors.push(`Lejárt az időkeret: ${skipped} adatlap kimaradt, a következő futás pótolja.`);
   } catch (e) {

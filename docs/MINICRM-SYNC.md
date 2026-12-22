@@ -56,8 +56,10 @@ Tartalomhash: ha semmi nem változott, nincs írás. A szabad szöveges megjegyz
 
 ## 6. Szinkron módjai
 
-- **Ütemezett:** `minicrmScheduledSync`, 10 percenként, csak `MINICRM_SYNC_ENABLED=true` esetén. Egyszerre egy teljes
+- **Ütemezett:** `POST /api/cron/minicrm-sync`, 10 percenként (Supabase `pg_cron`), csak `MINICRM_SYNC_ENABLED=true` esetén. Egyszerre egy teljes
   futás (`syncState/minicrm` bérlet).
+  Sorrend: a listából kikerültek és az új adatlapok, az előző futás óta módosultak (`UpdatedSince`), majd a legrégebben
+  ellenőrzöttek. Egy futás 4 perces keretébe kb. 40–60 adatlap fér, a többi a következő futásokra marad.
 - **Kézi:** `runMinicrmSync` (admin, munkaszervező) – teljes, vagy egy adatlap (`projectId`).
 - **Webhook:** `minicrmWebhook` (POST). Formátum a MiniCRM / a meglévő Make.com „MiniCRM munkalap” forgatókönyv
   szerint: `{ "Id": "…", "Type": "Project", "Data": { "Id", "CategoryId", "StatusId", … } }`. Hitelesítés:
