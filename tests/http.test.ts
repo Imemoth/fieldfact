@@ -6,6 +6,7 @@ import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { demoState, startFakeMiniCrm, type FakeState } from '../scripts/fake-minicrm';
 import { handleRequest } from '../server/src/http/handler';
+import { getPool } from '../server/src/lib/db';
 import { hashToken } from '../server/src/lib/tokens';
 import { forEachLimited } from '../server/src/minicrmSync';
 import { workOrderDocId } from '../shared/src/minicrm';
@@ -135,6 +136,12 @@ describe('MiniCRM végpontok', () => {
     process.env.MINICRM_SYNC_ENABLED = 'true';
     expect((await cron('teszt-cron-token')).status).toBeLessThan(300);
     expect(await lastRun()).toMatchObject({ trigger: 'schedule', ok: true });
+    // pg_cron-jegy: egyszer használható, 5 percig érvényes.
+    const ticket = async (age: string) => (await getPool().query(`insert into public.cron_tickets (created_at) values (now() - $1::interval) returning id`, [age])).rows[0].id as string;
+    const good = await ticket('0 minutes');
+    expect((await cron(good)).status).toBeLessThan(300);
+    expect((await cron(good)).status).toBe(401);
+    expect((await cron(await ticket('10 minutes'))).status).toBe(401);
   });
 
   it('párhuzamos feldolgozás időkerettel: a határidő után nem kezd új elemet', async () => {

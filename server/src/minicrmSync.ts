@@ -33,7 +33,7 @@ import { formatRangeHu, localDateOf } from '../../shared/src/time';
 import { callable, optString, reqString, requireUser } from './lib/callable';
 import { fail } from './lib/errors';
 import { addEvent, userActor, type EventActor } from './lib/events';
-import { FieldValue, capacityId, col, db, msToTs, tsToMs } from './lib/db';
+import { FieldValue, capacityId, col, db, getPool, msToTs, tsToMs } from './lib/db';
 import { miniCrmClient, type MiniCrmApi } from './lib/minicrmClient';
 import { runInBackground } from './lib/background';
 import { loadBookings, lockTechnicians } from './lib/repo';
@@ -620,10 +620,20 @@ async function fullSync(trigger: 'manual' | 'schedule', actorName: string): Prom
   if (left > 20_000) console.log('helyszín-geokódolás', JSON.stringify(await geocodePendingSites({ budgetMs: left, max: 300 })));
 }
 
-/** Ütemezett futás (POST /api/cron/minicrm-sync, CRON_TOKEN): elindítja a háttérfutást. */
+/** A pg_cron egyszer használható, 5 percig érvényes jegyének beváltása (cron_tickets). */
+async function redeemCronTicket(ticket: string): Promise<boolean> {
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(ticket)) return false;
+  const r = await getPool().query<{ fresh: boolean }>(
+    `delete from public.cron_tickets where id = $1 or created_at < now() - interval '1 day' returning id = $1 and created_at > now() - interval '5 minutes' as fresh`,
+    [ticket],
+  );
+  return r.rows.some((x) => x.fresh);
+}
+
+/** Ütemezett futás (POST /api/cron/minicrm-sync; CRON_TOKEN vagy pg_cron-jegy): elindítja a háttérfutást. */
 export async function handleCronSync(token: string): Promise<{ status: number; body: Record<string, unknown> }> {
   const cfg = minicrmConfig();
-  if (!tokenOk(token, cfg.cronToken)) return { status: 401, body: { ok: false, error: 'Érvénytelen token.' } };
+  if (!tokenOk(token, cfg.cronToken) && !(await redeemCronTicket(token))) return { status: 401, body: { ok: false, error: 'Érvénytelen token.' } };
   if (!cfg.scheduleEnabled) return { status: 200, body: { ok: true, skipped: 'MINICRM_SYNC_ENABLED nincs bekapcsolva' } };
   if (!runInBackground('Ütemezett MiniCRM-szinkron', () => fullSync('schedule', 'Ütemezett szinkron'))) await fullSync('schedule', 'Ütemezett szinkron');
   return { status: 202, body: { ok: true, queued: true } };

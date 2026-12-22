@@ -64,7 +64,7 @@ Az integrációs és böngészős próbák törlik a helyi adatokat. A MiniCRM-e
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | a Supabase-projekt nyilvános adatai |
 | `APP_BASE_URL` | a jelszóbeállító linkek címe |
 | `MINICRM_WEBHOOK_TOKEN` | a `POST /minicrm/webhook` hívójának titka (`X-FieldFact-Token` fejléc) |
-| `CRON_TOKEN` | a `POST /api/cron/minicrm-sync` hívójának titka (`X-FieldFact-Token` fejléc) |
+| `CRON_TOKEN` | a `POST /api/cron/minicrm-sync` kézi hívójának titka (`X-FieldFact-Token` fejléc) |
 | `MINICRM_SYSTEM_ID`, `MINICRM_API_KEY` | MiniCRM-hozzáférés; nélkülük a szinkron nem fut |
 | `MINICRM_SYNC_ENABLED` | `true` esetén fut az ütemezett szinkron |
 | `ORS_API_KEY` | openrouteservice-kulcs a menetidőkhöz és a térképhez |
@@ -82,15 +82,16 @@ Az integrációs és böngészős próbák törlik a helyi adatokat. A MiniCRM-e
 
 ### Ütemezett szinkron
 
-A Vercel ingyenes csomagja napi egy ütemezett futást enged. Ezért a Supabase `pg_cron` és `pg_net` bővítménye hívja a végpontot. A titkok a Supabase Vaultban vannak; a belépővédelmen a Vercel „Protection Bypass for Automation” titka engedi át a hívást (UTC szerinti ütemezés):
+A Vercel ingyenes csomagja napi egy ütemezett futást enged. Ezért a Supabase `pg_cron` és `pg_net` bővítménye hívja a végpontot. Minden hívás egyszer használható jegyet visz (`cron_tickets`); a belépővédelmen a Vercel „Protection Bypass for Automation” titka (Supabase Vault) engedi át a hívást (UTC szerinti ütemezés):
 
 ```sql
 select cron.schedule('fieldfact-minicrm', '*/10 4-19 * * *', $$
+  with t as (insert into public.cron_tickets default values returning id)
   select net.http_post(
     url := 'https://<cím>/api/cron/minicrm-sync',
     headers := jsonb_build_object(
-      'X-FieldFact-Token', (select decrypted_secret from vault.decrypted_secrets where name = 'fieldfact_cron_token'),
-      'x-vercel-protection-bypass', (select decrypted_secret from vault.decrypted_secrets where name = 'fieldfact_vercel_bypass')))
+      'X-FieldFact-Token', t.id::text,
+      'x-vercel-protection-bypass', (select decrypted_secret from vault.decrypted_secrets where name = 'fieldfact_vercel_bypass'))) from t
 $$);
 ```
 

@@ -1,7 +1,7 @@
 /**
  * HTTP-végpontok, futtatókörnyezettől függetlenül (Vercel-függvény és helyi szerver közös magja).
  *   POST /api/<művelet>            { data } → { result } | { error: { status, message, details } }; belépés: Supabase token
- *   POST /api/cron/minicrm-sync    ütemezett teljes szinkron (X-FieldFact-Token = CRON_TOKEN)
+ *   POST /api/cron/minicrm-sync    ütemezett teljes szinkron (X-FieldFact-Token = CRON_TOKEN vagy pg_cron-jegy)
  *   POST /minicrm/webhook          MiniCRM / Make adatlap-esemény (X-FieldFact-Token = MINICRM_WEBHOOK_TOKEN)
  *   GET  /api/dev/mailbox          helyi levélnézet, élesben 404
  */
