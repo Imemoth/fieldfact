@@ -194,7 +194,7 @@ async function syncProject(ctx: Ctx, projectId: string, statusId: string, given?
   }
   for (const d of existing.docs) {
     if (keep.has(d.id)) continue;
-    const r = await closeWorkOrder(d.id, deleted ? 'a MiniCRM munkalapot törölték' : inScope ? (d.id.endsWith(`_${NO_TODO_ID}`) ? 'a MiniCRM-ben terepi teendőt kapott' : 'a MiniCRM teendő lezárult') : 'a MiniCRM munkalap kikerült a „Telepítőhöz rendelve” státuszból');
+    const r = await closeWorkOrder(d.id, deleted ? 'a MiniCRM munkalapot törölték' : finished && !todos.length ? 'a munka a MiniCRM-ben befejeződött, másik munkarendelésen szerepel' : inScope ? (d.id.endsWith(`_${NO_TODO_ID}`) ? 'a MiniCRM-ben terepi teendőt kapott' : 'a MiniCRM teendő lezárult') : 'a MiniCRM munkalap kikerült a „Telepítőhöz rendelve” státuszból');
     if (r === 'cancel') ctx.summary.cancelled++;
     if (r === 'locked') {
       ctx.summary.locked++;

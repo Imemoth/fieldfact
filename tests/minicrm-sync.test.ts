@@ -211,7 +211,7 @@ describe('MiniCRM szinkron', () => {
     Object.assign(b, finish, { AMunkaAllapota: '7802', StatusId: '4041' });
     const s = await sync();
     expect(s.errors).toEqual([]);
-    expect((await wo('900021', '0'))!.status).toBe('cancelled');
+    expect(await wo('900021', '0')).toMatchObject({ status: 'cancelled', cancelReason: expect.stringContaining('befejeződött') });
     for (const [p, t] of [['900021', '7000021'], ['900022', '7000022']]) {
       const w = (await wo(p, t))!;
       expect(w).toMatchObject({ status: 'completed', cancelReason: null, activeVisitId: null });
