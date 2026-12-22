@@ -139,6 +139,12 @@ export function geocodeQuery(site: { postalCode?: string; city?: string; street?
   // „Gulner Gyula u.2” → „Gulner Gyula utca 2”: a címkereső a rövidítést nem ismeri fel.
   const street = String(site.street ?? '').replace(/(\s)u\.\s*(?=\d|$)/i, '$1utca ').replace(/(\s)krt\.\s*(?=\d|$)/i, '$1körút ').trim();
   const city = String(site.city ?? '').replace(/^bp\.?$/i, 'Budapest');
+  // Fel nem bontható cím („Áruház 128 8060 Mór Akai út 8”): az irányítószámtól kezdődő rész a tényleges cím.
+  if (!city && site.postalCode) {
+    const at = street.lastIndexOf(site.postalCode);
+    const rest = at >= 0 ? street.slice(at + site.postalCode.length).replace(/^[\s,]+/, '') : '';
+    if (rest) return `${site.postalCode} ${rest}`;
+  }
   return [[site.postalCode, city].filter(Boolean).join(' '), street].filter(Boolean).join(', ').trim();
 }
 
