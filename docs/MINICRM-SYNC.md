@@ -26,7 +26,7 @@
 
 Állapot: konkrét időpont + párosított telepítő → **Ütemezve**; 23:59-es határidő (csak határnap) vagy párosítatlan
 felelős → **Ütemezésre vár**. Ha a teendő lezárul vagy az adatlap kikerül a státuszból, a még el nem kezdett munkalap
-**Visszavonva** lesz (a kiszállás és a kapacitás felszabadul). Kivétel: ha „A munka állapota” **Befejezett** és nincs nyitott terepi
+**Visszavonva** lesz (a kiszállás és a kapacitás felszabadul). Kivétel: ha „A munka állapota” **Befejezett** vagy **Árazás az irodában** és nincs nyitott terepi
 teendő, a munka **Befejezve** lesz, a kiszállása megmarad az „Érkezés” / „Távozás” idejével, és nem kerül vissza a várólistára. Elkezdett vagy lezárt munkát a szinkron nem ír felül.
 
 Munkatípusok: mindenből egy van (`MINICRM_SERVICES`), összevont típus nem jön létre. Ha a munkalapon több típus szerepel,

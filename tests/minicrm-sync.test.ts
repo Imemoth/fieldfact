@@ -208,7 +208,7 @@ describe('MiniCRM szinkron', () => {
     Object.assign(a, finish);
     // 2. egyszerre lezárva, és az adatlap már ki is került a „Telepítőhöz rendelve” státuszból
     b.todos[0].Status = 'Closed';
-    Object.assign(b, finish, { AMunkaAllapota: '7802', StatusId: '4041' });
+    Object.assign(b, finish, { AMunkaAllapota: '8894', StatusId: '4041' });
     const s = await sync();
     expect(s.errors).toEqual([]);
     expect(await wo('900021', '0')).toMatchObject({ status: 'cancelled', cancelReason: expect.stringContaining('befejeződött') });

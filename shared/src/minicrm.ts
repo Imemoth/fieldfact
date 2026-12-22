@@ -47,7 +47,7 @@ export interface MiniCrmProject {
   ElvegzendoMunka?: MiniCrmValue;
   MunkaTipusa?: MiniCrmValue;
   EddigKellMegvalosulnia?: MiniCrmValue;
-  /** „A munka állapota”: 7802 = Befejezett. */
+  /** „A munka állapota”: 7802 = Befejezett, 8889 / 8894 = Árazás az irodában. */
   AMunkaAllapota?: MiniCrmValue;
   /** Érkezés / Távozás (a telepítő tölti ki). */
   KarbantartasKezdete?: MiniCrmValue;
@@ -318,10 +318,12 @@ export interface FinishedWork {
   /** A munkát végző neve vagy MiniCRM-azonosítója. */
   worker: string;
 }
-/** A telepítő a MiniCRM-ben „Befejezett”-re állította a munkát (egyes végpontok számot, mások nevet adnak); különben null. */
+/** Befejezett; Árazás az irodában Bp.; Árazás az irodában Pécs (a terepi munka kész, az iroda dolgozik vele). */
+const FINISHED_STATE_IDS = new Set(['7802', '8889', '8894']);
+/** A telepítő a MiniCRM-ben „Befejezett”-re vagy „Árazás az irodában”-ra állította a munkát (egyes végpontok számot, mások nevet adnak); különben null. */
 export function finishedWork(project: MiniCrmProject): FinishedWork | null {
   const state = s(project.AMunkaAllapota).toLocaleLowerCase('hu');
-  if (state !== '7802' && state !== 'befejezett') return null;
+  if (!FINISHED_STATE_IDS.has(state) && state !== 'befejezett' && !state.startsWith('árazás az irodában')) return null;
   const at = (v: MiniCrmValue) => {
     const d = parseDeadline(v);
     return d && !d.dateOnly ? zonedMs(d.date, d.time) : null;

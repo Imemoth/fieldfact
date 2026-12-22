@@ -233,6 +233,13 @@ describe('MiniCRM leképezés', () => {
 });
 
 describe('isDeletedProject', () => {
+  it('kész munka: Befejezett és Árazás az irodában (szám vagy név), más állapot nem', async () => {
+    const { finishedWork } = await import('../src/minicrm');
+    const f = (AMunkaAllapota: string) => !!finishedWork({ Id: '1', AMunkaAllapota } as never);
+    for (const v of ['7802', 'Befejezett', '8889', '8894', 'Árazás az irodában Bp.', 'Árazás az irodában Pécs']) expect(f(v), v).toBe(true);
+    for (const v of ['', '7801', '8961', '9465', 'Folyamatban lévő', 'Vissza kell menni', 'Meghiúsult']) expect(f(v), v).toBe(false);
+  });
+
   it('csak a Deleted = 1 adatlap törölt', async () => {
     const { isDeletedProject } = await import('../src/minicrm');
     expect(isDeletedProject({ Deleted: '1' })).toBe(true);
