@@ -171,7 +171,10 @@ describe('Ajánlás és determinisztikus választás (D-06)', () => {
   it('indoklás: nincs illetékes technikus', () => {
     const r = suggestSlots({ technicians: [outsider], areas, job: job(60), fromDate: DAY, toDate: DAY, bookingsFor: () => [], options: { now: NOW } });
     expect(r.slots).toEqual([]);
-    expect(r.explanation[0]).toBe('Nincs illetékes technikus a(z) 7621 irányítószámra.');
+    expect(r.explanation[0]).toMatch(/^Nincs illetékes technikus a\(z\) 7621 irányítószámra \(terület: .+\)\.$/);
+    const why = (postalCode: string) => suggestSlots({ technicians: [outsider], areas, job: { ...job(60), postalCode }, fromDate: DAY, toDate: DAY, bookingsFor: () => [], options: { now: NOW } }).explanation[0];
+    expect(why('')).toContain('hiányzik az irányítószám');
+    expect(why('9999')).toContain('egyik területhez sincs felvéve');
   });
   it('indoklás: hiányzó kompetencia technikusonként', () => {
     const r = suggestSlots({ technicians: [tech({ skillIds: [] })], areas, job: job(60), fromDate: DAY, toDate: DAY, bookingsFor: () => [], options: { now: NOW }, skillNames: { fire: 'Tűzjelző' } });

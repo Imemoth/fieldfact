@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  customerContactId,
   customerDisplayName,
   inSyncScope,
   mapTodo,
@@ -68,6 +69,13 @@ describe('MiniCRM leképezés', () => {
   it('cím bontása', () => {
     expect(parseAddress('7621 Pécs, Papnövelde utca 1-3')).toEqual({ postalCode: '7621', city: 'Pécs', street: 'Papnövelde utca 1-3' });
     expect(parseAddress('2120 Dunakeszi Pallag utca 9.')).toEqual({ postalCode: '2120', city: 'Dunakeszi', street: 'Pallag utca 9.' });
+    expect(parseAddress('Magyarország, 1016, Budapest, Budapest, Minta utca, , 3., fszt.')).toEqual({ postalCode: '1016', city: 'Budapest', street: 'Minta utca, 3., fszt.' });
+    expect(parseAddress('Budapest 1025 Minta utca 23')).toEqual({ postalCode: '1025', city: 'Budapest', street: 'Minta utca 23' });
+    expect(parseAddress('Minta út 17 1106 Budapest')).toEqual({ postalCode: '1106', city: 'Budapest', street: 'Minta út 17' });
+    expect(parseAddress('Áruház 144 6725 Szeged Minta út 1/C')).toEqual({ postalCode: '6725', city: 'Szeged', street: 'Minta út 1/C (Áruház 144)' });
+    expect(parseAddress('182 Budapest, Minta utca 251.')).toEqual({ postalCode: '1182', city: 'Budapest', street: 'Minta utca 251.' });
+    expect(parseAddress('PÉCS,Minta u. 3.')).toEqual({ postalCode: '7600', city: 'Pécs', street: 'Minta u. 3.' });
+    expect(parseAddress('Pécsi út 5')).toEqual({ postalCode: '', city: '', street: 'Pécsi út 5' });
     expect(parseAddress(null)).toEqual({ postalCode: '', city: '', street: '' });
   });
 
@@ -134,6 +142,9 @@ describe('MiniCRM leképezés', () => {
   it('ügyfélnév: cég és magánszemély is; név nélkül azonosító', () => {
     expect(customerDisplayName({ Type: 'Business', Name: 'ABC Kft.' }, '1')).toBe('ABC Kft.');
     expect(customerDisplayName({ Type: 'Person', Name: 'Minta  Anna' }, '3')).toBe('Minta Anna');
+    expect(customerDisplayName({ Type: 'Person', LastName: 'Minta', FirstName: 'Anna' }, '3')).toBe('Minta Anna');
+    expect(customerContactId({ ContactId: '5', MainContactId: '7' } as MiniCrmProject)).toBe('7');
+    expect(customerContactId({ ContactId: '5', MainContactId: '0' } as MiniCrmProject)).toBe('5');
     expect(customerDisplayName(null, '2')).toBe('Ismeretlen ügyfél (MiniCRM #2)');
   });
 

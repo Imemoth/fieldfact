@@ -122,7 +122,7 @@ const TIMES = Array.from({ length: ((20 - 6) * 60) / SLOT_STEP_MINUTES + 1 }, (_
               <button type="button" class="btn btn-sm btn-ff" (click)="searchLater()" [disabled]="suggestBusy()">Későbbi napok keresése</button>
               <button type="button" class="btn btn-sm btn-ff" (click)="tab.set('manual')">Kézi kiosztásra váltok</button>
             </div>
-            <p class="small ff-muted mt-2 mb-0">Vagy küldj foglalási linket az ügyfélnek, és ő választ a szabad időpontok közül.</p>
+            @if (!wo().external) { <p class="small ff-muted mt-2 mb-0">Vagy küldj foglalási linket az ügyfélnek, és ő választ a szabad időpontok közül.</p> }
           </div>
         }
         @if (slots().length) {

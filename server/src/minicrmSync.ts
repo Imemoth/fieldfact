@@ -16,6 +16,7 @@ import {
   planClose,
   planUpsert,
   projectUrl,
+  customerContactId,
   fieldTodoType,
   finishedWork,
   isOpenTodo,
@@ -151,7 +152,10 @@ async function syncProject(ctx: Ctx, projectId: string, statusId: string, given?
       if (await completeFromMinicrm(target, finished, technician)) ctx.summary.updated++;
     }
   } else if (inScope && project && !deleted) {
-    const contact = await contactOf(ctx, String(project.ContactId ?? ''));
+    let contact = await contactOf(ctx, customerContactId(project));
+    // Cég kapcsolattartója esetén az ügyfél a cég, nem a személy.
+    const business = String(contact?.BusinessId ?? '');
+    if (/^[1-9]\d*$/.test(business)) contact = (await contactOf(ctx, business)) ?? contact;
     const mapCtx = {
       contact,
       technicianFor: (id: string) => ctx.techByMinicrmId.get(id) ?? ctx.techByMinicrmId.get(pairingNameKey(id)) ?? null,

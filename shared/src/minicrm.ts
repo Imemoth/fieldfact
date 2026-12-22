@@ -37,6 +37,7 @@ export interface MiniCrmProject {
   StatusId?: MiniCrmValue;
   Deleted?: MiniCrmValue;
   ContactId?: MiniCrmValue;
+  MainContactId?: MiniCrmValue;
   UserId?: MiniCrmValue;
   Serial_Number?: MiniCrmValue;
   Tema7?: MiniCrmValue;
@@ -68,6 +69,10 @@ export interface MiniCrmContact {
   Id?: MiniCrmValue;
   Type?: MiniCrmValue;
   Name?: MiniCrmValue;
+  LastName?: MiniCrmValue;
+  FirstName?: MiniCrmValue;
+  /** Magánszemély (kapcsolattartó) cége. */
+  BusinessId?: MiniCrmValue;
 }
 
 const s = (v: unknown): string => (v === null || v === undefined ? '' : String(v)).trim();
@@ -127,12 +132,55 @@ export interface ParsedAddress {
   street: string;
 }
 /** "7621 Pécs, Papnövelde utca 1-3" → irsz., település, utca. Hiányos címnél üres részek. */
+/** Irányítószám nélkül rögzített címekhez: a település általános irányítószáma (a területek szerinti kiosztáshoz elég). */
+const CITY_POSTAL_CODES: Record<string, string> = {
+  baja: '6500', beremend: '7827', debrecen: '4000', győr: '9000', göd: '2131', igal: '7275', kaposszekcső: '7361', kaposvár: '7400', kecskemét: '6000', miskolc: '3500',
+  nagykanizsa: '8800', nyíregyháza: '4400', páty: '2071', pécs: '7600', sellye: '7960', siófok: '8600', szeged: '6700', székesfehérvár: '8000', szigetszentmiklós: '2310',
+  szigetvár: '7900', szombathely: '9700', veszprém: '8200', villány: '7773', zalaegerszeg: '8900',
+};
+const CITY = String.raw`\p{Lu}[\p{L}-]+`;
+const tidyStreet = (v: string) => v.replace(/\s*,(?:\s*,)+/g, ',').replace(/\s+,/g, ',').replace(/^[\s,.]+|[\s,]+$/g, '');
+
+/** A MiniCRM szabadon írt címmezője: „7621 Pécs, X utca 1”, „Magyarország, 1028 Budapest, X utca 5”, „X utca 1. 8060 Mór”, „Pécs, X u. 3”. */
 export function parseAddress(raw: MiniCrmValue): ParsedAddress {
-  const a = s(raw).replace(/\s+/g, ' ');
-  const m = a.match(/^([1-9]\d{3})\s*,?\s*([^,]+?)\s*,\s*(.+)$/) ?? a.match(/^([1-9]\d{3})\s+(\S+)\s+(.+)$/);
-  if (m) return { postalCode: m[1], city: m[2].trim(), street: m[3].trim() };
-  const pc = a.match(/\b([1-9]\d{3})\b/);
-  return { postalCode: pc ? pc[1] : '', city: '', street: a };
+  const a = s(raw).replace(/\s+/g, ' ').replace(/^Magyarország[\s,]+/i, '');
+  const simple = a.match(/^([1-9]\d{3})\s*,?\s*([^,\d]+?)\s*,\s*(.+)$/) ?? a.match(/^([1-9]\d{3})\s+(\S+)\s+(.+)$/);
+  // „1034, Budapest, Budapest, San Marco utca, , 23.,”: a település kétszer is szerepelhet.
+  if (simple && /^\p{L}/u.test(simple[2])) return { postalCode: simple[1], city: simple[2].trim(), street: tidyStreet(stripCity(simple[3], simple[2].trim())) };
+
+  const at = a.match(/(?<![\d/-])([1-9]\d{3})(?![\d/-])/);
+  if (at) {
+    const code = at[1];
+    const before = a.slice(0, at.index).replace(/[\s,]+$/, '');
+    const after = a.slice(at.index! + 4).replace(/^[\s,.]+/, '');
+    if (code.startsWith('1')) {
+      return { postalCode: code, city: 'Budapest', street: withPrefix(stripCity(before, 'Budapest'), stripCity(after, 'Budapest')) };
+    }
+    const m = after.match(new RegExp(`^(${CITY})(?=$|[\\s,])[\\s,]*(.*)$`, 'u'));
+    if (m) return { postalCode: code, city: m[1], street: withPrefix(before, m[2]) };
+    return { postalCode: code, city: '', street: a };
+  }
+  // „204, Budapest, Lázár utca 87”: az irányítószám kezdő 1-ese hiányzik.
+  const cut = a.match(/^([0-2]\d{2})[\s,]+Budapest(?!\p{L})(.*)$/u);
+  if (cut) return { postalCode: `1${cut[1]}`, city: 'Budapest', street: tidyStreet(stripCity(cut[2], 'Budapest')) };
+  // Irányítószám nélkül: csak akkor bontjuk, ha a cím ismert településsel kezdődik (és nem utcanév, pl. „Pécsi út”).
+  const first = a.match(/^(?:\d{3}[\s,]+)?([\p{L}-]+)(?=$|[\s,])[\s,]*(.*)$/u);
+  const known = first && CITY_POSTAL_CODES[first[1].toLocaleLowerCase('hu')];
+  if (known) {
+    const lower = first[1].toLocaleLowerCase('hu');
+    return { postalCode: known, city: lower[0].toLocaleUpperCase('hu') + lower.slice(1), street: tidyStreet(first[2]) };
+  }
+  return { postalCode: '', city: '', street: a };
+}
+/** Az irányítószám elé írt rész: „X utca 17 1106 Budapest” esetén maga az utca, „Áruház 46 1117 Budapest Y út 17” esetén megnevezés. */
+function withPrefix(before: string, street: string): string {
+  const [b, st] = [tidyStreet(before), tidyStreet(street)];
+  return st && b ? `${st} (${b})` : st || b;
+}
+function stripCity(street: string, city: string): string {
+  let out = street.replace(/^[\s,.]+/, '');
+  while (new RegExp(`^${city}(?![\\p{L}-])`, 'iu').test(out)) out = out.slice(city.length).replace(/^[\s,.]+/, '');
+  return out;
 }
 
 export interface ParsedDeadline {
@@ -154,10 +202,16 @@ export function todoDuration(todo: MiniCrmTodo, fallback = DEFAULT_DURATION_MIN)
   return Math.min(MAX_DURATION, Math.max(MIN_DURATION, Math.round(d)));
 }
 
+/** Kinek a neve az ügyfélnév: a munkalap fő ügyfele (cég), ha nincs, a munkalaphoz rendelt kapcsolat. */
+export const customerContactId = (project: MiniCrmProject): string => {
+  const main = s(project.MainContactId);
+  return main && main !== '0' ? main : s(project.ContactId);
+};
 /** Ügyfél megjelenített neve: cégnév és – a felhasználó 2026-12-21-i döntése szerint – magánszemély neve is átkerül.
  *  Elérhetőség (telefon, e-mail) és a teendő megjegyzése továbbra sem. */
 export function customerDisplayName(contact: MiniCrmContact | null, contactId: string): string {
-  const name = s(contact?.Name).replace(/\s+/g, ' ').trim();
+  // Cégnél a Name, magánszemélynél a LastName + FirstName mező van kitöltve.
+  const name = (s(contact?.Name) || `${s(contact?.LastName)} ${s(contact?.FirstName)}`).replace(/\s+/g, ' ').trim();
   if (name) return name.slice(0, 160);
   return `Ismeretlen ügyfél (MiniCRM #${contactId || '?'})`;
 }
@@ -341,7 +395,7 @@ function buildJob(project: MiniCrmProject, todo: MiniCrmTodo, type: { id: string
     projectId,
     todoId,
     todoType: type,
-    customer: { id: customerDocId(contactId), name: customerDisplayName(ctx.contact, contactId) },
+    customer: { id: customerDocId(contactId), name: customerDisplayName(ctx.contact, customerContactId(project)) },
     site: {
       id: siteDocId(contactId, address),
       name: siteName,

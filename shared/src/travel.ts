@@ -137,7 +137,7 @@ export function estimateSeconds(a: GeoPoint, b: GeoPoint): number {
 /** Geokódoláshoz használt címszöveg (irányítószám, település, utca). */
 export function geocodeQuery(site: { postalCode?: string; city?: string; street?: string }): string {
   // „Gulner Gyula u.2” → „Gulner Gyula utca 2”: a címkereső a rövidítést nem ismeri fel.
-  const street = String(site.street ?? '').replace(/(\s)u\.\s*(?=\d|$)/i, '$1utca ').replace(/(\s)krt\.\s*(?=\d|$)/i, '$1körút ').trim();
+  const street = String(site.street ?? '').replace(/\s*\([^)]*\)$/, '').replace(/(\s)u\.\s*(?=\d|$)/i, '$1utca ').replace(/(\s)krt\.\s*(?=\d|$)/i, '$1körút ').trim();
   const city = String(site.city ?? '').replace(/^bp\.?$/i, 'Budapest');
   // Fel nem bontható cím („Áruház 128 8060 Mór Akai út 8”): az irányítószámtól kezdődő rész a tényleges cím.
   if (!city && site.postalCode) {

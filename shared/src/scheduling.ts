@@ -228,7 +228,12 @@ function explainNoSlots(input: SuggestInput, pool: SchedTechnician[], eligible: 
   const active = pool.filter((t) => t.isTechnician && t.active);
   if (!active.length) return ['Nincs aktív technikus a kiválasztott körben.'];
   const inArea = active.filter((t) => coversPostalCode(t, job.postalCode, areas));
-  if (!inArea.length) return [`Nincs illetékes technikus a(z) ${job.postalCode} irányítószámra.`];
+  if (!inArea.length) {
+    if (!job.postalCode) return ['A helyszín címéből hiányzik az irányítószám, ezért nem tudható, melyik területhez tartozik. Kézi kiosztással így is beosztható.'];
+    const covering = areas.filter((a) => a.postalCodes.includes(job.postalCode));
+    if (!covering.length) return [`A(z) ${job.postalCode} irányítószám egyik területhez sincs felvéve (Rendszerbeállítások → Területek).`];
+    return [`Nincs illetékes technikus a(z) ${job.postalCode} irányítószámra (terület: ${covering.map((a) => a.name).join(', ')}).`];
+  }
   const out: string[] = [];
   if (!eligible.length) {
     out.push('Az illetékes technikusok közül senki nem rendelkezik az összes szükséges kompetenciával:');
